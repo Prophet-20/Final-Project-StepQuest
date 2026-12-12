@@ -29,7 +29,11 @@ The implementation follows the [GSU Project 2 StepQuest requirements](https://co
 
 The default Android build connects to [StepQuest](https://console.firebase.google.com/project/stepquest-gsu-bc26/overview), project ID `stepquest-gsu-bc26`. It uses the registered Android package `com.example.stepquest` and anonymous sign-in. Each installation has its own player. To grant your teammate console access, add their Google account under **Project settings → Users and permissions**.
 
-Firestore (Standard, us-central1), its rules and index, and anonymous Authentication were deployed on December 11. Hosted step and reward processing requires the project's owner to enable Blaze billing. Afterward, run `firebase deploy --only functions:processStepBatch,functions:processRewardRequest --project stepquest-gsu-bc26`. Until then use the demo emulators below for the full gameplay flow.
+The shared project uses Blaze billing. Its default Firestore database, rules, index and anonymous Authentication are live. The Firestore-triggered functions `processStepBatch` and `processRewardRequest` run in `us-central1`. Run `flutter run` on an Android device with internet access to use this backend.
+
+A hosted check submitted 500 synthetic steps and a Gatekeeper request using a temporary anonymous account. The server credited 500 steps, spent 500 energy, awarded 10 XP and one rune, and wrote both receipts. The test account and records were removed afterward.
+
+For future backend updates, run `firebase deploy --only functions:processStepBatch,functions:processRewardRequest --project stepquest-gsu-bc26` from the app folder. The demo emulator workflow below remains available for isolated testing.
 
 ## Local Firestore backend
 
