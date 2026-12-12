@@ -1,0 +1,195 @@
+const {test, before, after} = require('node:test');
+const assert = require('node:assert/strict');
+const {initializeTestEnvironment, assertFails} = require('@firebase/rules-unit-testing');
+const {doc, getDoc, setDoc, updateDoc} = require('firebase/firestore');
+const {initializeApp, deleteApp} = require('firebase-admin/app');
+const {getFirestore} = require('firebase-admin/firestore');
+const {applySteps, applyReward} = require('../transactions');
+
+const projectId = 'demo-stepquest';
+const endpoint = process.env.FIRESTORE_EMULATOR_HOST || '';
+if (!/^(127\.0\.0\.1|localhost):\d+$/.test(endpoint)) throw Error('Start the local Firestore emulator first');
+let env, app, db;
+before(async () => {
+  const [host, port] = endpoint.split(':');
+  const rules = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../firestore.rules'), 'utf8');
+  env = await initializeTestEnvironment({projectId, firestore: {host, port: Number(port), rules}});
+  await env.clearFirestore();
+  app = initializeApp({projectId});
+  db = getFirestore(app);
+});
+after(async () => { await env.cleanup(); await deleteApp(app); });
+
+test('owners can submit immutable inputs and cannot edit protected game state', async () => {
+  const client = env.authenticatedContext('alice').firestore();
+  const profile = doc(client, 'users/alice');
+  await setDoc(profile, {displayName: 'Alice', avatar: 'scout'});
+  await assertFails(updateDoc(profile, {xp: 999}));
+  await assertFails(updateDoc(profile, {displayName: '  '}));
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'users/alice')));
+  await assertFails(getDoc(doc(env.authenticatedContext('bob').firestore(), 'users/alice')));
+  await assertFails(setDoc(doc(client, 'users/bob/stepBatches/b'), {day:'2026-12-01', tracker:'a', steps:100}));
+  await assertFails(setDoc(doc(client, 'users/alice/receipts/x'), {status: 'awarded'}));
+  await assertFails(setDoc(doc(client, 'users/alice/rewardRequests/x'), {kind: 'gatekeeper', xpAward: 50}));
+  const batch = doc(client, 'users/alice/stepBatches/b');
+  await setDoc(batch, {day:'2026-12-01', tracker:'a', steps:100});
+  await assertFails(updateDoc(batch, {steps:101}));
+  await assertFails(getDoc(doc(client, 'guilds/g/scores/today')));
+  await db.doc('guilds/g/members/alice').set({});
+  await getDoc(doc(client, 'guilds/g/scores/today'));
+});
+
+async function request(user, collection, id, data) {
+  const ref = user.collection(collection).doc(id);
+  await ref.create(data);
+  return ref.get();
+}
+
+test('step replay, device anchoring and concurrent spending preserve energy and inventory', async () => {
+  const user = db.doc('users/walker');
+  const submit = (id, steps, tracker='phone') => request(user, 'stepBatches', id, {day:'2020-01-01', tracker, steps});
+  const first = await submit('a', 500);
+  await applySteps(db, first);
+  await applySteps(db, first);
+  await applySteps(db, await submit('b', 150));
+  assert.equal((await applySteps(db, await submit('c', 800, 'other'))).status, 'different-tracker');
+  assert.equal((await user.collection('days').doc('2020-01-01').get()).get('steps'), 500);
+  await user.set({xp:99}, {merge:true});
+  const spends = await Promise.all(['a','b'].map(id => request(user, 'rewardRequests', id, {kind:'gatekeeper'})));
+  const results = await Promise.all(spends.map(s => applyReward(db, s)));
+  assert.deepEqual(results.map(r => r.status).sort(), ['awarded','insufficient-energy']);
+  await Promise.all(spends.map(s => applyReward(db, s)));
+  const profile = (await user.get()).data();
+  assert.deepEqual([profile.xp, profile.energy, profile.level, profile.attack], [109,0,2,2]);
+  assert.equal((await user.collection('inventory').doc('rune').get()).get('count'), 1);
+});
+
+test('daily claims enforce UTC expiry and target and score once under contention', async () => {
+  const user = db.doc('users/quester');
+  const day = new Date().toISOString().slice(0,10);
+  const claim = (id, date=day) => request(user, 'rewardRequests', id, {kind:'daily', day:date});
+  await user.set({guildId:'g'});
+  await db.doc('guilds/g/members/quester').set({});
+  await user.collection('quests').doc(day).set({target:500});
+  const total = user.collection('days').doc(day);
+  await total.set({steps:499});
+  assert.equal((await applyReward(db, await claim('short'))).status, 'short-of-target');
+  assert.equal((await applyReward(db, await claim('expired','2000-01-01'))).status, 'expired');
+  await total.update({steps:500});
+  const claims = await Promise.all([claim('left'),claim('right')]);
+  const outcomes = await Promise.all(claims.map(s => applyReward(db, s)));
+  assert.deepEqual(outcomes.map(r => r.status).sort(), ['already-claimed','awarded']);
+  assert.equal((await user.get()).get('xp'), 20);
+  assert.equal((await db.doc('guilds/g/scores/' + day + '_quester').get()).get('points'), 1);
+});
+
+test('daily assignment uses the previous seven UTC dates and survives retries, rest and timezone changes', async () => {
+  const user = db.doc('users/assignment');
+  const now = new Date();
+  const day = now.toISOString().slice(0, 10);
+  const prior = n => new Date(now.getTime() - n * 86400000).toISOString().slice(0, 10);
+  for (const [offset, steps] of [[8,100],[7,1200],[4,1350],[1,1500],[0,40000]]) {
+    await user.collection('days').doc(prior(offset)).set({steps});
+  }
+  const input = {kind:'assign', day, cap:2000, consent:true, rest:false};
+  const client = env.authenticatedContext('assignment').firestore();
+  await setDoc(doc(client,user.path+'/rewardRequests/first'),input);
+  const first = await user.collection('rewardRequests').doc('first').get();
+  await applyReward(db, first);
+  const quest = user.collection('quests').doc(day);
+  assert.equal((await quest.get()).get('target'),1000);
+  await user.collection('days').doc(prior(1)).set({steps:50000});
+  await applyReward(db,await request(user,'rewardRequests','retry',{...input,cap:500}));
+  assert.equal((await quest.get()).get('target'),1000);
+  await applyReward(db,await request(user,'rewardRequests','rest',{...input,rest:true}));
+  assert.equal((await quest.get()).get('kind'),'rest');
+  await applyReward(db,first);
+  assert.equal((await quest.get()).get('kind'),'rest');
+  const next = new Date(day+'T00:00:00Z').getTime()+86400000;
+  const {Timestamp} = require('firebase-admin/firestore');
+  const midnight = {ref:user.collection('rewardRequests').doc('midnight'),id:'midnight',
+    createTime:Timestamp.fromMillis(next),data:()=>({kind:'daily',day})};
+  const originalTimezone = process.env.TZ;
+  try {
+    for (const [index, timezone] of ['Pacific/Honolulu','Pacific/Kiritimati'].entries()) {
+      process.env.TZ = timezone;
+      const key = 'boundary' + index;
+      const boundary = {...midnight, id:key, ref:user.collection('rewardRequests').doc(key)};
+      assert.equal((await applyReward(db,boundary)).status,'expired');
+    }
+  } finally {
+    if (originalTimezone === undefined) delete process.env.TZ;
+    else process.env.TZ = originalTimezone;
+  }
+});
+
+test('ProgressionRestore: abort before commit leaves no partial reward; retry commits it once', async () => {
+  const user = db.doc('users/restore');
+  await user.set({energy:500,xp:99,level:1,attack:1});
+  const req = await request(user,'rewardRequests','restore',{kind:'gatekeeper'});
+  const interrupted = {runTransaction:callback => db.runTransaction(async tx => {
+    await callback(tx);
+    throw Error('simulated interruption before commit');
+  })};
+  await assert.rejects(applyReward(interrupted,req),/simulated interruption/);
+  assert.deepEqual((await user.get()).data(),{energy:500,xp:99,level:1,attack:1});
+  const rune = user.collection('inventory').doc('rune');
+  const receipt = user.collection('receipts').doc('reward_restore');
+  assert.equal((await rune.get()).exists,false);
+  assert.equal((await receipt.get()).exists,false);
+  await applyReward(db,req);
+  await applyReward(db,req);
+  const [profile,item,result] = await db.getAll(user,rune,receipt);
+  assert.deepEqual(profile.get('progression'),{xp:109,level:2,attack:2,runes:item.get('count'),receipt:result.id});
+  assert.equal(item.get('count'),1);
+  assert.equal(result.get('status'),'awarded');
+});
+
+test('a sensor warning persists across later batches and overrides an unclaimed walking assignment', async () => {
+  const user = db.doc('users/warning');
+  const day = new Date().toISOString().slice(0, 10);
+  const batch = {tracker:'phone',day,steps:750,complete:false,anomaly:true};
+  const owner = env.authenticatedContext('warning').firestore();
+  await setDoc(doc(owner,user.path+'/stepBatches/warning'),batch);
+  await applySteps(db,await user.collection('stepBatches').doc('warning').get());
+  await applySteps(db,await request(user,'stepBatches','later',{tracker:'phone',day,steps:800}));
+  const daily = await user.collection('days').doc(day).get();
+  assert.equal(daily.get('complete'),false);
+  assert.equal(daily.get('anomaly'),true);
+  const quest = user.collection('quests').doc(day);
+  await quest.set({day,kind:'walk',target:500,claimed:false});
+  const claim = await request(user,'rewardRequests','claim',{kind:'daily',day});
+  assert.equal((await applyReward(db,claim)).status,'counter-needs-review');
+  await applyReward(db,await request(user,'rewardRequests','assign',{kind:'assign',day,cap:2000,consent:true,rest:false}));
+  assert.equal((await quest.get()).get('kind'),'rest');
+});
+
+
+test('EncounterReplay: a retry returns the original receipt and ignores later level changes', async () => {
+  const user = db.doc('users/encounter-review');
+  await user.set({xp:99,level:1,energy:500});
+  const forged = await request(user,'rewardRequests','forged',{kind:'gatekeeper',xpAward:500});
+  assert.equal((await applyReward(db,forged)).status,'invalid-request');
+  const req = await request(user,'rewardRequests','gate',{kind:'gatekeeper'});
+  const original = await applyReward(db,req);
+  assert.deepEqual(original.encounter,{rule:'gatekeeper-v1',levelBefore:1,energySpent:500});
+  assert.deepEqual(await applyReward(db,req),original);
+  assert.deepEqual([original.xpAward,original.runesAwarded,original.level],[10,1,2]);
+  assert.equal((await user.get()).get('energy'),0);
+});
+
+
+test('a rest quest advances the story once without awarding guild points or walking XP', async () => {
+  const user = db.doc('users/rest-player');
+  const day = new Date().toISOString().slice(0,10);
+  await user.set({xp:99,guildId:'camp'});
+  await db.doc('guilds/camp/members/rest-player').set({});
+  await applyReward(db, await request(user,'rewardRequests','rest',{kind:'assign',day,rest:true,consent:false,cap:400}));
+  const claim = await request(user,'rewardRequests','done',{kind:'daily',day});
+  assert.equal((await applyReward(db,claim)).status,'rest-completed');
+  await applyReward(db,claim);
+  assert.equal((await applyReward(db,await request(user,'rewardRequests','again',{kind:'daily',day}))).status,'already-claimed');
+  const profile = await user.get();
+  assert.deepEqual([profile.get('restDaysCompleted'),profile.get('xp')],[1,99]);
+  assert.equal((await db.doc('guilds/camp/scores/'+day+'_rest-player').get()).exists,false);
+});
