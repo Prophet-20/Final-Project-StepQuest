@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -6,7 +8,8 @@ import 'quests.dart';
 void main() => runApp(const MaterialApp(home: StepIngestion()));
 
 class StepIngestion extends StatefulWidget {
-  const StepIngestion({super.key});
+  const StepIngestion({super.key, this.sync});
+  final Future<void> Function()? sync;
 
   @override
   State<StepIngestion> createState() => _StepIngestionState();
@@ -14,7 +17,12 @@ class StepIngestion extends StatefulWidget {
 
 class _StepIngestionState extends State<StepIngestion> {
   static const channel = MethodChannel('stepquest/steps');
-  int steps = 0;
+  int? steps;
+  Timer? syncTimer;
+  late final AppLifecycleListener lifecycle;
+  bool foreground = true;
+  bool syncing = false;
+  String? syncNotice;
   String status = 'Ready';
   bool tracking = false;
   int? fixtureSteps;
@@ -25,22 +33,69 @@ class _StepIngestionState extends State<StepIngestion> {
     channel.setMethodCallHandler((call) async {
       if (call.method == 'updated') update(call.arguments as Map);
     });
-    refresh('snapshot');
+    lifecycle = AppLifecycleListener(
+      onPause: () {
+        foreground = false;
+        syncTimer?.cancel();
+      },
+      onResume: () {
+        foreground = true;
+        refresh('snapshot', sync: true);
+      },
+    );
+    refresh('snapshot', sync: true);
   }
 
-  void update(Map data) {
+  void update(Map data, {bool sync = false}) {
     if (!mounted) return;
+    final wasTracking = tracking;
+    final hadReading = steps != null;
     setState(() {
-      steps = data['steps'] as int;
+      steps = data['hasReading'] == false ? null : data['steps'] as int;
       status = data['status'] as String;
       tracking = data['tracking'] as bool;
+      if (!tracking) syncNotice = null;
     });
+    if (!tracking || !foreground) {
+      syncTimer?.cancel();
+      return;
+    }
+    if (syncTimer?.isActive != true) {
+      syncTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+        refresh('snapshot', sync: true);
+      });
+    }
+    if (sync || !wasTracking || (!hadReading && steps != null)) {
+      syncActivity();
+    }
   }
 
-  Future<void> refresh(String method) async {
+  Future<void> syncActivity() async {
+    if (syncing || !foreground || !tracking) return;
+    syncing = true;
+    String? notice;
+    try {
+      final sync = widget.sync;
+      if (sync != null) {
+        await sync();
+      } else {
+        final repo = await QuestRepository.connect();
+        if (mounted && foreground && tracking) await repo.syncSteps();
+      }
+    } catch (_) {
+      notice = 'Steps saved on this device. Sync will retry automatically.';
+    } finally {
+      syncing = false;
+      if (mounted && tracking && notice != syncNotice) {
+        setState(() => syncNotice = notice);
+      }
+    }
+  }
+
+  Future<void> refresh(String method, {bool sync = false}) async {
     try {
       final data = await channel.invokeMapMethod<String, dynamic>(method);
-      if (data != null) update(data);
+      if (data != null) update(data, sync: sync);
     } on PlatformException {
       if (mounted) setState(() => status = 'Could not read the step counter.');
     }
@@ -53,6 +108,8 @@ class _StepIngestionState extends State<StepIngestion> {
 
   @override
   void dispose() {
+    lifecycle.dispose();
+    syncTimer?.cancel();
     channel.setMethodCallHandler(null);
     super.dispose();
   }
@@ -67,8 +124,18 @@ class _StepIngestionState extends State<StepIngestion> {
           'Steps today (UTC)',
           style: Theme.of(context).textTheme.titleLarge,
         ),
-        Text('$steps', style: Theme.of(context).textTheme.displayMedium),
+        if (steps != null)
+          Text('$steps', style: Theme.of(context).textTheme.displayMedium)
+        else if (tracking)
+          const Text('Waiting for the first activity reading')
+        else
+          const Text('No activity data today'),
+        if (syncNotice != null) Text(syncNotice!),
         Text(status),
+        if (!tracking)
+          const Text(
+            'Enabling tracking syncs daily step totals to your player account.',
+          ),
         if (!tracking)
           Align(
             alignment: Alignment.centerLeft,

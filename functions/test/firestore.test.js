@@ -47,13 +47,14 @@ async function request(user, collection, id, data) {
 
 test('step replay, device anchoring and concurrent spending preserve energy and inventory', async () => {
   const user = db.doc('users/walker');
-  const submit = (id, steps, tracker='phone') => request(user, 'stepBatches', id, {day:'2020-01-01', tracker, steps});
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0,10);
+  const submit = (id, steps, tracker='phone') => request(user, 'stepBatches', id, {day:yesterday, tracker, steps});
   const first = await submit('a', 500);
   await applySteps(db, first);
   await applySteps(db, first);
   await applySteps(db, await submit('b', 150));
   assert.equal((await applySteps(db, await submit('c', 800, 'other'))).status, 'different-tracker');
-  assert.equal((await user.collection('days').doc('2020-01-01').get()).get('steps'), 500);
+  assert.equal((await user.collection('days').doc(yesterday).get()).get('steps'), 500);
   await user.set({xp:99}, {merge:true});
   const spends = await Promise.all(['a','b'].map(id => request(user, 'rewardRequests', id, {kind:'gatekeeper'})));
   const results = await Promise.all(spends.map(s => applyReward(db, s)));
@@ -192,4 +193,42 @@ test('a rest quest advances the story once without awarding guild points or walk
   const profile = await user.get();
   assert.deepEqual([profile.get('restDaysCompleted'),profile.get('xp')],[1,99]);
   assert.equal((await db.doc('guilds/camp/scores/'+day+'_rest-player').get()).exists,false);
+});
+
+
+test('server pace check quarantines a spike and prevents spending or claiming its steps', async () => {
+  const {Timestamp} = require('firebase-admin/firestore');
+  const user = db.doc('users/pace');
+  const day = '2026-12-10';
+  const start = Date.parse(day + 'T00:00:00Z');
+  function batch(id, steps, seconds) {
+    const data = {tracker:'phone', day, steps};
+    return {id, ref:user.collection('stepBatches').doc(id), data:()=>data,
+      get:key=>data[key], createTime:Timestamp.fromMillis(start + seconds * 1000)};
+  }
+  assert.equal((await applySteps(db,batch('zero',0,0))).credited,0);
+  assert.equal((await applySteps(db,batch('normal',100,20))).credited,100);
+  assert.equal((await applySteps(db,batch('delayed',20,10))).credited,0);
+  assert.equal((await applySteps(db,batch('burst',250,20))).credited,150);
+  const spike = batch('spike',500,21);
+  assert.equal((await applySteps(db,spike)).status,'counter-needs-review');
+  assert.equal((await applySteps(db,spike)).credited,0);
+  assert.equal((await applySteps(db,batch('retry',500,3600))).credited,0);
+  const daily = await user.collection('days').doc(day).get();
+  assert.equal(daily.get('steps'),250);
+  assert.equal(daily.get('anomaly'),true);
+  assert.equal((await user.get()).get('energy'),250);
+  const spend = await request(user,'rewardRequests','spend',{kind:'gatekeeper'});
+  assert.equal((await applyReward(db,spend)).status,'insufficient-energy');
+  assert.equal((await applySteps(db,batch('old',1000,8*86400))).status,'expired');
+});
+
+test('a first reading cannot exceed the time available since UTC midnight', async () => {
+  const user = db.doc('users/first-spike');
+  const data = {day:'2026-12-11',steps:100000,tracker:'phone'};
+  const sample = await request(user,'stepBatches','first',data);
+  const first = {ref:sample.ref,id:sample.id,data:()=>data,get:key=>data[key],
+    createTime:require('firebase-admin/firestore').Timestamp.fromDate(new Date('2026-12-11T00:00:05Z'))};
+  assert.equal((await applySteps(db,first)).credited,0);
+  assert.equal((await user.get()).exists,false);
 });

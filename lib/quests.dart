@@ -62,31 +62,72 @@ class QuestRepository {
     return receipt.data()!;
   }
 
-  Future<bool> syncSteps() async {
+  Future<bool>? _activeSync;
+  final _confirmed = <String, int>{};
+
+  Future<bool> syncSteps({bool beforeClaim = false}) async {
+    final pending = _activeSync;
+    if (pending != null) {
+      if (!beforeClaim) return pending;
+      await pending;
+      // A sensor event may have arrived while a periodic upload was in flight.
+      if (_activeSync != null) return _activeSync!;
+    }
+    try {
+      return await (_activeSync = _uploadChanges());
+    } finally {
+      _activeSync = null;
+    }
+  }
+
+  Future<bool> _uploadChanges() async {
     const channel = MethodChannel('stepquest/steps');
     final sample = (await channel.invokeMapMethod<String, dynamic>(
       'questSteps',
     ))!;
     if (sample['consent'] != true) return false;
-    for (final entry in (sample['days'] as Map).entries) {
+    final days = sample['days'] as Map;
+    final failures = <String>[];
+    for (final entry in days.entries.toList().reversed) {
       final epoch = int.parse(entry.key as String);
       final day = DateTime.fromMillisecondsSinceEpoch(
         epoch * Duration.millisecondsPerDay,
         isUtc: true,
       );
       final steps = entry.value as int;
-      final result = await request('stepBatches', 'steps', {
-        'tracker': sample['tracker'],
-        'day': dateKey(day),
-        'steps': steps > 100000 ? 0 : steps,
-        if (steps > 100000) 'anomaly': true,
-        if ((sample['incomplete'] as List).contains(entry.key))
-          'complete': false,
-      });
-      if (result['status'] != 'accepted') {
-        throw StateError(result['status'] as String);
+      final key = dateKey(day);
+      final incomplete = (sample['incomplete'] as List).contains(entry.key);
+      final signature = '${sample['tracker']}_${key}_${incomplete ? 1 : 0}';
+      if (_confirmed[signature] == steps) continue;
+      final batch = user.collection('stepBatches').doc('${signature}_$steps');
+      final receipt = user.collection('receipts').doc('steps_${batch.id}');
+      // The same immutable document ID survives timeouts, offline writes and
+      // restarts. A missed acknowledgement only needs a receipt lookup.
+      final existing = await batch.get().timeout(const Duration(seconds: 12));
+      if (!existing.exists) {
+        await batch
+            .set({
+              'tracker': sample['tracker'],
+              'day': key,
+              'steps': steps > 100000 ? 0 : steps,
+              if (steps > 100000) 'anomaly': true,
+              if (incomplete) 'complete': false,
+            })
+            .timeout(const Duration(seconds: 12));
+      }
+      final result = await receipt
+          .snapshots()
+          .where((doc) => doc.exists)
+          .timeout(const Duration(seconds: 30))
+          .first;
+      final status = result.get('status');
+      if (status == 'accepted' || status == 'counter-needs-review') {
+        _confirmed[signature] = steps;
+      } else {
+        failures.add('$key: $status');
       }
     }
+    if (failures.isNotEmpty) throw StateError(failures.join(', '));
     return true;
   }
 }
@@ -147,7 +188,15 @@ class _QuestScreenState extends State<QuestScreen> {
       message = 'Waiting for server confirmation…';
     });
     try {
-      final consent = rest ? false : await repo.syncSteps();
+      final consent = rest ? false : await repo.syncSteps(beforeClaim: true);
+      if (claim && !rest && !consent) {
+        if (mounted) {
+          setState(
+            () => message = 'Enable tracking before claiming a walking quest.',
+          );
+        }
+        return;
+      }
       final result = await repo.request(
         'rewardRequests',
         'reward',
@@ -289,9 +338,19 @@ class _QuestScreenState extends State<QuestScreen> {
                                   .snapshots(),
                               builder: (_, snapshot) {
                                 final target = quest['target'] as int;
-                                final total =
-                                    snapshot.data?.data()?['steps'] as int? ??
-                                    0;
+                                final data = snapshot.data?.data();
+                                if (data?['anomaly'] == true) {
+                                  return const Text(
+                                    'Activity needs review. Choose rest for today.',
+                                  );
+                                }
+                                final total = data?['steps'] as int?;
+                                if (total == null) {
+                                  return const Text(
+                                    'Waiting for synced activity',
+                                  );
+                                }
+
                                 return Text(
                                   '${(target - total).clamp(0, target)} steps remaining',
                                 );

@@ -99,8 +99,15 @@ class MainActivity : FlutterActivity(), SensorEventListener {
     // A long gap cannot be split accurately across midnight. Attribute its delta
     // to the UTC day of the later sensor event, including batched delivery.
     private fun dayKey(millis: Long) = "day_" + Math.floorDiv(millis, 86_400_000L)
-    private fun snapshot() = mapOf("status" to status, "tracking" to tracking,
-        "steps" to prefs.getLong(dayKey(System.currentTimeMillis()), 0L))
+    private fun snapshot(): Map<String, Any> {
+        val key = dayKey(System.currentTimeMillis())
+        return mapOf(
+            "status" to status,
+            "tracking" to tracking,
+            "hasReading" to prefs.contains(key),
+            "steps" to prefs.getLong(key, 0L)
+        )
+    }
 
     private fun publish() {
         if (::channel.isInitialized) channel.invokeMethod("updated", snapshot())

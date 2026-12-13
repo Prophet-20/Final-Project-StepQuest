@@ -40,3 +40,10 @@ test('selection respects rest, consent, completed valid days and cap boundaries'
     assert.equal(quest.confident,false);
   }
 });
+
+test('a measured zero counts toward the median, a missing reading does not', () => {
+  const input = {outcomes:[],cap:2000,consent:true};
+  const history = [{steps:600},{steps:1200}];
+  assert.equal(selectChallenge({...input,days:[...history,undefined]}).kind,'rest');
+  assert.equal(selectChallenge({...input,days:[...history,{steps:0}]}).target,500);
+});

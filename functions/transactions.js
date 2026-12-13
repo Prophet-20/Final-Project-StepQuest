@@ -24,12 +24,34 @@ function once(db, request, prefix, process) {
   });
 }
 
+const dayMillis = 86400000;
+const stepsPerSecond = 5;
+const batchAllowance = 150;
+
+// Use Firestore creation time, never a client-provided clock. Carry only
+// unused burst allowance forward so frequent uploads cannot reset it.
+function checkPace(daily, day, requestTime, delta) {
+  const start = Date.parse(day + 'T00:00:00Z');
+  const received = Math.min(requestTime.toMillis(), start + dayMillis);
+  const previous = daily.get('checkedAtMillis') ?? start;
+  const elapsed = Math.max(0, received - previous);
+  const allowance = daily.get('allowance') ?? batchAllowance;
+  const available = allowance + Math.floor(elapsed * stepsPerSecond / 1000);
+  return {
+    flagged: delta > available,
+    checkedAtMillis: Math.max(previous, received),
+    allowance: Math.min(batchAllowance, available - delta),
+  };
+}
+
 function applySteps(db, request) {
   return once(db, request, 'steps', async (tx, user) => {
     const { tracker, day, steps } = request.data();
     if (!validDay(day) || day > utcDay(request) || !Number.isSafeInteger(steps)
         || steps < 0 || steps > 100000 || typeof tracker !== 'string'
         || !/^[\w-]{1,100}$/.test(tracker)) return {status: 'invalid-batch'};
+    const age = Date.parse(utcDay(request)) - Date.parse(day);
+    if (age > 7 * dayMillis) return {status: 'expired'};
     const dayRef = user.collection('days').doc(day);
     const [profile, daily] = await tx.getAll(user, dayRef);
     if (profile.get('tracker') && profile.get('tracker') !== tracker) {
@@ -37,10 +59,20 @@ function applySteps(db, request) {
     }
     const previous = daily.get('steps') ?? 0;
     const credited = Math.max(0, steps - previous);
-    tx.set(user, {tracker, energy: (profile.get('energy') ?? 0) + credited}, {merge: true});
-    const dayUpdate = {steps: previous + credited};
-    if (request.get('anomaly') === true) dayUpdate.anomaly = true;
+    const pace = checkPace(daily, day, request.createTime, credited);
+    const dayUpdate = {};
     if (request.get('complete') === false) dayUpdate.complete = false;
+    if (daily.get('anomaly') || request.get('anomaly') || pace.flagged) {
+      tx.set(dayRef, {...dayUpdate, anomaly: true}, {merge: true});
+      return {status: 'counter-needs-review', day, credited: 0};
+    }
+    if (credited > 0 || !daily.exists) {
+      dayUpdate.steps = previous + credited;
+      dayUpdate.checkedAtMillis = pace.checkedAtMillis;
+      dayUpdate.allowance = pace.allowance;
+      tx.set(user, {tracker, energy: (profile.get('energy') ?? 0) + credited}, {merge: true});
+    }
+    if (Object.keys(dayUpdate).length === 0) return {status: 'accepted', day, credited};
     tx.set(dayRef, dayUpdate, {merge: true});
     return {status: 'accepted', day, credited};
   });
