@@ -37,9 +37,9 @@ The [course project page](https://codd.cs.gsu.edu/~lhenry23/mad/Projects/Project
 | Storage | Owner photo upload/download and access/size/type denials passed. | Physical photo-picker flow. |
 | Cloud Messaging | Foreground delivery to emulator passed. Topic controls and allowlisted destinations implemented. | Topic opt-in and background/terminated taps. |
 | Cloud Functions | Steps, rewards and guild request triggers deployed. | Final team review. |
-| Remote Config | Published banner parameters and native fetch verified. Live listener implemented. | Record a live change and rollback. |
+| Remote Config | Native fetch and live off/on updates verified without restart; original flag restored. | Record the verified flow. |
 | Analytics | Adventure/request/result events instrumented without names or steps. | Blake must link Analytics as project owner and verify the funnel. |
-| Crashlytics | Native plugin, error hooks and deliberate diagnostic controls implemented. | Confirm crash report delivery and readable source locations. |
+| Crashlytics | Deliberate native crash reports visible in Firebase with a native source location. | Dart symbolication and other handler paths remain separate checks. |
 | Featured AI Logic | Rule-based adaptive selection and fixed baseline tested on six synthetic cases. | Explain limitations and show the stored target/reason. |
 
 App Check is optional for this track. The other rows need evidence from the combined project. A missing result here does not establish what another branch contains.

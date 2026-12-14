@@ -54,8 +54,10 @@ photo objects were removed. Photo picking on a physical device remains a manual 
 
 Remote Config version 1 publishes `show_adventure_banner` and `adventure_banner`.
 The Android integration test fetched and displayed the expected service value.
-The app listens for config updates and activates changes; a console-driven live
-change/rollback demonstration remains to be recorded.
+A separate live Android test changed the published banner flag off and on while
+the app stayed running. The real-time listener applied both changes without an
+app restart or manual fetch. The original parameter was restored afterward.
+The team can record this verified flow for the presentation.
 
 FCM foreground delivery passed using a message sent only to the disposable
 emulator token. The app supports optional `stepquest_updates` topic subscription,
@@ -70,10 +72,13 @@ assignment, claim and rejection. No email, display name or step counts are logge
 explicitly requires the project owner to manage Analytics. Blake must link it;
 no Analytics report or funnel has been verified yet.
 
-Crashlytics build integration, Flutter/platform error handlers, and deliberate
-nonfatal/fatal diagnostic controls are implemented. Test crash delivery in the
-console has not yet been verified. These are implementation claims, not evidence
-of completed end-to-end reporting.
+Crashlytics delivery was verified in the Firebase console on December 13. The
+Android app dashboard showed two deliberate `FirebaseCrashlyticsTestCrash` events
+with the native source location `FlutterFirebaseCrashlyticsPlugin.kt:82`. The
+explicit `crash_probe.dart` terminates the app, so its runner exits unsuccessfully
+by design; it is not counted as a passing integration test. The normal release
+APK was restored and launched afterward. This confirms native test-crash delivery,
+not Dart symbolication or every error-handler path.
 
 A 15-slide PowerPoint draft with speaker notes is included at `docs/StepQuest-Presentation-Draft.pptx`. Every slide was rendered and reviewed, and the saved PPTX passed structural/layout checks. The team must review it and record the joint 20–25 minute video.
 Each presenter must explain their own work; the team must cover STE-U1 and
@@ -90,4 +95,4 @@ recovery. The original folder was preserved.
 
 ## Extended release artifact
 
-The `services-2026-12-13` prerelease includes the extended ARM64 APK and presentation draft. APK SHA-256: `ec7fcf7e4ccdedf87e8b08d33643b59e4dc533d533b84e2159d7673688d25e51`. The APK installed and launched in release mode on the disposable Android emulator. The source passed clean analysis, 14 Flutter tests and three live Android tests. The unchanged backend previously passed 16 tests.
+The `services-2026-12-13` prerelease includes the extended ARM64 APK and presentation draft. APK SHA-256: `ec7fcf7e4ccdedf87e8b08d33643b59e4dc533d533b84e2159d7673688d25e51`. The APK installed and launched in release mode on the disposable Android emulator. The source passed clean analysis, 14 Flutter tests and four live Android tests. The unchanged backend previously passed 16 tests.
