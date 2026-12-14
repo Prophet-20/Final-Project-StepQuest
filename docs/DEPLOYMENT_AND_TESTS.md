@@ -13,6 +13,7 @@ successfully to `us-central1`. Trigger retries use transactionally recorded rece
 - 14 Flutter tests: character validation/persistence, duplicate and concurrent encounters, guild fairness, day rollover, small/large-text layout, durable pending requests, live quest navigation, denied/missing sensor input and replay.
 - 16 backend/rules tests against local Firestore: immutable owned requests, cross-user denial, protected state, transaction concurrency, adaptive quests, missing versus zero readings, anomaly quarantine, encounter replay, guild threshold/rotation/ownership and atomic profile/member rename.
 - Live production smoke checks through ordinary anonymous client accounts: profile creation; foreign-profile read and XP-write denial; synthetic 500-step ingestion; Gatekeeper spend/reward/receipt; insufficient-energy rejection; guild create/join/shared membership; nonmember read denial; nonowner invitation-rotation denial; rest completion without walking XP; leave and owner transfer. Temporary accounts and their documents were removed.
+- Live Android integration test passed: actual Firebase profile persistence, guild create/leave, quest navigation/server confirmation, encounter balance display and native sensor replay returning 60. Earlier test attempts used an offscreen confirmation label; the final test waits for persisted Firestore state.
 - Release ARM64 APK built (about 20 MB), installed and launched on Android emulator.
 
 The live smoke fixture uses synthetic input and is not evidence of physical walking.

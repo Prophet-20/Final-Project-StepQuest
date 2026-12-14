@@ -21,9 +21,11 @@ void main() {
     String? guildId;
     Future<void> tap(String text) async {
       final finder = find.text(text).last;
-      await tester.ensureVisible(finder);
+      await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
       await tester.pumpAndSettle();
-      await tester.tap(finder);
+      final gesture = await tester.startGesture(tester.getCenter(finder));
+      await tester.pump(const Duration(milliseconds: 100));
+      await gesture.up();
       await tester.pumpAndSettle(
         const Duration(milliseconds: 200),
         EnginePhase.sendSemanticsUpdate,
@@ -35,7 +37,11 @@ void main() {
       for (var i = 0; i < 60 && !condition(); i++) {
         await tester.pump(const Duration(milliseconds: 500));
       }
-      if (!condition()) debugPrint('VISIBLE: ${tester.widgetList<Text>(find.byType(Text)).map((w) => w.data).toList()}');
+      if (!condition()) {
+        debugPrint(
+          'VISIBLE: ${tester.widgetList<Text>(find.byType(Text)).map((w) => w.data).toList()}',
+        );
+      }
       expect(condition(), isTrue);
     }
 
@@ -46,9 +52,15 @@ void main() {
       await tap('Hero');
       await tester.enterText(find.byType(TextField).first, 'QA Android');
       FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView).first, const Offset(0, -200));
       await tester.pumpAndSettle();
       await tap('Save character');
-      await waitFor(() => find.text('Character saved.').evaluate().isNotEmpty);
+      await user
+          .snapshots()
+          .firstWhere((s) => s.data()?['displayName'] == 'QA Android')
+          .timeout(const Duration(seconds: 30));
       expect(
         (await user.get(const GetOptions(source: Source.server)))
             .get('displayName'),
@@ -57,9 +69,13 @@ void main() {
       await tap('Guild');
       await tester.enterText(find.byType(TextField).first, 'QA Android Guild');
       FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
       await tap('Create guild');
-      await waitFor(() => find.text('QA Android Guild').evaluate().isNotEmpty);
+      await user
+          .snapshots()
+          .firstWhere((s) => s.data()?['guildId'] != null)
+          .timeout(const Duration(seconds: 45));
       guildId = (await user.get(
         const GetOptions(source: Source.server),
       )).get('guildId') as String;
@@ -82,9 +98,16 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tap('Guild');
-      await tester.scrollUntilVisible(find.text('Leave guild'), 300, scrollable: find.byType(Scrollable).first);
+      await tester.scrollUntilVisible(
+        find.text('Leave guild'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tap('Leave guild');
-      await waitFor(() => find.text('Find your guild.').evaluate().isNotEmpty);
+      await user
+          .snapshots()
+          .firstWhere((s) => s.data()?['guildId'] == null)
+          .timeout(const Duration(seconds: 45));
       expect(
         (await user.get(const GetOptions(source: Source.server)))
             .get('guildId'),

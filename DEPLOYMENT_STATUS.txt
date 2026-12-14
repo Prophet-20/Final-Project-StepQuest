@@ -9,7 +9,7 @@ Firebase deployment completed using mo.abdi.mo14@gmail.com to stepquest-gsu-bc26
 - processRewardRequest
 - processGuildRequest
 
-All 14 Flutter tests and 16 backend tests passed. Static analysis passed.
+All 14 Flutter tests, 16 backend tests and 1 live Android integration test passed. Static analysis passed.
 Live Firebase smoke checks passed and temporary test accounts/documents were removed.
 ARM64 release APK built and installed on the Android emulator.
 See docs/DEPLOYMENT_AND_TESTS.md for current detail and submission gaps.
