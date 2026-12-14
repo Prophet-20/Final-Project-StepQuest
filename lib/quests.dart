@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'cloud.dart';
+import 'services/app_services.dart';
 
 typedef Data = Map<String, dynamic>;
 
@@ -14,6 +15,8 @@ class QuestRepository {
   QuestRepository(this.user);
   final DocumentReference<Data> user;
   static QuestRepository? _current;
+  static Future<void> initialize() => prepareCloud();
+  static void resetConnection() => _current = null;
   static Future<QuestRepository> connect() async {
     await prepareCloud();
     final auth = FirebaseAuth.instance;
@@ -28,6 +31,11 @@ class QuestRepository {
   }
 
   Future<Data> request(String collection, String prefix, Data input) async {
+    unawaited(
+      AppServices.event('quest_requested', {
+        'kind': input['kind'] as String? ?? 'unknown',
+      }),
+    );
     final ref = user.collection(collection).doc();
     await ref.set(input).timeout(const Duration(seconds: 30));
     final receipt = await user
@@ -36,7 +44,14 @@ class QuestRepository {
         .snapshots()
         .firstWhere((snapshot) => snapshot.exists)
         .timeout(const Duration(seconds: 30));
-    return receipt.data()!;
+    final result = receipt.data()!;
+    unawaited(
+      AppServices.event('quest_result', {
+        'kind': input['kind'] as String? ?? 'unknown',
+        'status': result['status'] as String? ?? 'unknown',
+      }),
+    );
+    return result;
   }
 
   Future<bool>? _activeSync;

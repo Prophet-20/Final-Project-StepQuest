@@ -70,4 +70,11 @@ The combined app includes character setup, encounters, guild creation/joining/le
 
 See [deployment and verification](docs/DEPLOYMENT_AND_TESTS.md) for current evidence and remaining submission gaps. Do not treat passing automated tests as evidence of a physical walking test or a complete set of course services.
 
-[Download the earlier integrated ARM64 APK](https://github.com/Prophet-20/Final-Project-StepQuest/releases/tag/integration-2026-12-13). This is an integrated preview, not a claim that all final-course requirements are complete.
+[Download the earlier services ARM64 APK](https://github.com/Prophet-20/Final-Project-StepQuest/releases/tag/services-2026-12-13). This is an integrated preview, not a claim that all final-course requirements are complete.
+
+## Team presentation
+
+- [PowerPoint draft with speaker notes](docs/StepQuest-Presentation-Draft.pptx)
+- [Recording plan and final checks](docs/RECORDING_GUIDE.md)
+
+The presentation covers both teammates, STE-U1, STE-U2, Mohamed’s UI lifecycle walkthrough and Blake’s testing example.

@@ -239,6 +239,21 @@ class _AccountState extends State<AccountScreen> {
                     }),
             ),
             SwitchListTile(
+              title: const Text('Adventure updates'),
+              subtitle: const Text(
+                'Get quest, battle and guild announcements on this device.',
+              ),
+              value: adventureUpdates.value,
+              onChanged: busy
+                  ? null
+                  : (v) => run(() async {
+                      await setAlerts(v, adventure: true);
+                      return v
+                          ? 'Adventure updates on.'
+                          : 'Adventure updates off.';
+                    }),
+            ),
+            SwitchListTile(
               title: const Text('Share diagnostics'),
               subtitle: const Text(
                 'Send crash reports and quest events to Firebase on this device. No names or step counts in quest events.',

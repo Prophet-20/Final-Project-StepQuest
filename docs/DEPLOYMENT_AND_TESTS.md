@@ -42,7 +42,47 @@ never delete an entire collection to clean up this test.
 
 The results above describe the earlier integrated APK. The [Firebase service guide](firebase-services.md) covers the account, portrait, notification, map, Analytics and Crashlytics changes in this branch. It distinguishes verified results from device checks still open.
 
-The final PowerPoint and joint 20–25 minute video also remain outstanding.
+The extended build adds email/password registration, guest-account linking,
+sign-in, password reset and Google sign-in. Email/password and Google providers
+are enabled in the team project; the Android signing fingerprint is registered.
+The live Android account test confirms guest UID preservation and sign-out/sign-in.
+Google account chooser completion and receipt of a reset email still need a
+human-owned account test; no personal account password was used by automation.
+
+Storage profile photos use authenticated downloads and owner-only rules (JPEG/PNG,
+up to 2 MB). Live REST checks passed for owner upload/download, cross-user read/write
+denials, non-image denial and oversized upload denial. Temporary identities and
+photo objects were removed. Photo picking on a physical device remains a manual check.
+
+Remote Config version 1 publishes `show_adventure_banner` and `adventure_banner`.
+The Android integration test fetched and displayed the expected service value.
+A separate live Android test changed the published banner flag off and on while
+the app stayed running. The real-time listener applied both changes without an
+app restart or manual fetch. The original parameter was restored afterward.
+The team can record this verified flow for the presentation.
+
+FCM foreground delivery passed using a message sent only to the disposable
+emulator token. The app supports optional `stepquest_updates` topic subscription,
+foreground notices, and allowlisted quest/battle/guild destinations on notification
+open. Background/terminated notification taps and topic opt-in still need device
+verification. Tokens are not printed or committed.
+
+Analytics events: `adventure_opened`, `quest_requested`, `quest_result`, and
+`adventure_result`. A funnel can filter `quest_result` by kind/status to distinguish
+assignment, claim and rejection. No email, display name or step counts are logged.
+**Analytics linking is blocked by project permissions:** the Firebase console
+explicitly requires the project owner to manage Analytics. Blake must link it;
+no Analytics report or funnel has been verified yet.
+
+Crashlytics delivery was verified in the Firebase console on December 13. The
+Android app dashboard showed two deliberate `FirebaseCrashlyticsTestCrash` events
+with the native source location `FlutterFirebaseCrashlyticsPlugin.kt:82`. The
+explicit `crash_probe.dart` terminates the app, so its runner exits unsuccessfully
+by design; it is not counted as a passing integration test. The normal release
+APK was restored and launched afterward. This confirms native test-crash delivery,
+not Dart symbolication or every error-handler path.
+
+A 15-slide PowerPoint draft with speaker notes is included at `docs/StepQuest-Presentation-Draft.pptx`. Every slide was rendered and reviewed, and the saved PPTX passed structural/layout checks. The team must review it and record the joint 20–25 minute video.
 Each presenter must explain their own work; the team must cover STE-U1 and
 STE-U2. README must link to the final deck and tested APK. Final iCollege
 submission requires the repository URL and accessible video URL.
@@ -54,3 +94,7 @@ restored from the exact file-writing commands in this project chat and combined
 with Blake's latest GitHub code at `47fa92d`. The guild backend and merged
 transactions match their prior Git hashes; the complete suite was rerun after
 recovery. The original folder was preserved.
+
+## Extended release artifact
+
+The `services-2026-12-13` prerelease includes the extended ARM64 APK and presentation draft. APK SHA-256: `ec7fcf7e4ccdedf87e8b08d33643b59e4dc533d533b84e2159d7673688d25e51`. The APK installed and launched in release mode on the disposable Android emulator. The source passed clean analysis, 14 Flutter tests and four live Android tests. The unchanged backend previously passed 16 tests.

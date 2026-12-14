@@ -11,6 +11,9 @@ import 'data/firebase_repository.dart';
 import 'ui/game_shell.dart';
 import 'quests.dart';
 import 'steps.dart';
+
+import 'services/push_messages.dart';
+import 'services/app_services.dart';
 export 'steps.dart' show StepIngestion;
 
 void main() {
@@ -54,11 +57,21 @@ class Welcome extends StatefulWidget {
 }
 
 class _WelcomeState extends State<Welcome> {
+  void openNotification() {
+    if (mounted &&
+        !busy &&
+        PushMessages.destination.value != null &&
+        ModalRoute.of(context)?.isCurrent == true) {
+      open(false);
+    }
+  }
+
   bool busy = false;
   late final StreamSubscription<bool> _notifications;
   @override
   void initState() {
     super.initState();
+    PushMessages.destination.addListener(openNotification);
     _notifications = questOpens.stream.listen((opened) {
       if (!mounted) return;
       if (opened) {
@@ -81,6 +94,7 @@ class _WelcomeState extends State<Welcome> {
 
   @override
   void dispose() {
+    PushMessages.destination.removeListener(openNotification);
     _notifications.cancel();
     super.dispose();
   }
@@ -139,6 +153,7 @@ class _WelcomeState extends State<Welcome> {
         repo = DemoRepository(await SharedPreferences.getInstance());
       } else {
         repo = FirebaseGameRepository((await QuestRepository.connect()).user);
+        await AppServices.event('adventure_opened');
       }
       if (!mounted) return;
       await Navigator.of(context).push(

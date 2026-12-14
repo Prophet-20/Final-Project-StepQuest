@@ -32,6 +32,20 @@ The [course project page](https://codd.cs.gsu.edu/~lhenry23/mad/Projects/Project
 
 The [service guide](firebase-services.md) describes authentication and roles, Storage, reminders, Remote Config, Analytics and Crashlytics. The [field guide](firestore.md) covers Firestore and the transaction handlers. See [BalanceReplay](challenges.md) for the featured challenge selection. App Check is optional and remains outside this implementation.
 
+| Service | Evidence in this checkout | Remaining team verification |
+| --- | --- | --- |
+| Authentication | Anonymous, email/password and Google providers enabled. Android guest upgrade and sign-in tested. | Google chooser and reset-email receipt with a human account. |
+| Firestore | Live listeners, ownership rules, server receipts and offline recovery. | Physical-device regression and grading demo. |
+| Storage | Owner photo upload/download and access/size/type denials passed. | Physical photo-picker flow. |
+| Cloud Messaging | Foreground delivery to emulator passed. Topic controls and allowlisted destinations implemented. | Topic opt-in and background/terminated taps. |
+| Cloud Functions | Steps, rewards and guild request triggers deployed. | Final team review. |
+| Remote Config | Native fetch and live off/on updates verified without restart; original flag restored. | Record the verified flow. |
+| Analytics | Adventure/request/result events instrumented without names or steps. | Quest events were verified in DebugView. Check the saved funnel separately. |
+| Crashlytics | Deliberate native crash reports visible in Firebase with a native source location. | Dart symbolication and other handler paths remain separate checks. |
+| Featured AI Logic | Rule-based adaptive selection and fixed baseline tested on six synthetic cases. | Explain limitations and show the stored target/reason. |
+
+App Check is optional for this track. The other rows need evidence from the combined project. A missing result here does not establish what another branch contains.
+
 ## Before the team submits
 
 - Have a teammate follow the [setup instructions](testing.md) from a fresh checkout. Verify the Android build installs and record its version and test environment.

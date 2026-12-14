@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../services/app_services.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'game_repository.dart';
@@ -263,6 +265,12 @@ class FirebaseGameRepository extends GameRepository {
         .firstWhere((s) => s.exists && !s.metadata.isFromCache)
         .timeout(const Duration(seconds: 30));
     final result = receipt.data()!;
+    unawaited(
+      AppServices.event('adventure_result', {
+        'action': action,
+        'status': result['status'] as String? ?? 'unknown',
+      }),
+    );
     if (![
       'awarded',
       'created',

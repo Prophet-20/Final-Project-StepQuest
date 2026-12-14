@@ -6,7 +6,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:firebase_remote_config/firebase_remote_config.dart';
+
+import 'services/app_services.dart';
+import 'services/push_messages.dart';
+
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -19,6 +22,7 @@ const reminderTopic = 'public_quests';
 const winterKey = 'winter_map';
 const crashTest = bool.fromEnvironment('STEPQUEST_CRASH_TEST');
 final winterMap = ValueNotifier(false);
+final adventureUpdates = ValueNotifier(false);
 final reminders = ValueNotifier(false);
 final diagnostics = ValueNotifier(false);
 final questOpens = StreamController<bool>.broadcast();
@@ -73,6 +77,7 @@ Future<void> _initialize() async {
   }
   await bindPlayer();
   final prefs = await SharedPreferences.getInstance();
+  adventureUpdates.value = prefs.getBool('stepquest.notifications') ?? false;
   reminders.value = prefs.getBool('questAlerts') ?? false;
   diagnostics.value = prefs.getBool('diagnostics') ?? false;
   FlutterError.onError = (details) {
@@ -89,7 +94,11 @@ Future<void> _initialize() async {
     return true;
   };
   void handle(RemoteMessage m, bool opened) {
-    if (reminders.value && isQuestLink(m.data)) questOpens.add(opened);
+    if (isQuestLink(m.data)) {
+      if (reminders.value) questOpens.add(opened);
+    } else {
+      PushMessages.receive(m, opened: opened);
+    }
   }
 
   FirebaseMessaging.onMessage.listen((m) => handle(m, false));
@@ -102,33 +111,13 @@ Future<void> _initialize() async {
         })
         .catchError((Object _) {}),
   );
-  unawaited(_configureMap().catchError((Object _) {}));
+  unawaited(AppServices.start());
 }
 
-Future<void> _configureMap() async {
-  final remote = FirebaseRemoteConfig.instance;
-  await remote.setDefaults({winterKey: false});
-  await remote.setConfigSettings(
-    RemoteConfigSettings(
-      fetchTimeout: const Duration(seconds: 8),
-      minimumFetchInterval: const Duration(minutes: 5),
-    ),
-  );
-  winterMap.value = remote.getBool(winterKey);
-  remote.onConfigUpdated.listen((update) async {
-    if (!update.updatedKeys.contains(winterKey)) return;
-    try {
-      await remote.activate();
-      winterMap.value = remote.getBool(winterKey);
-    } on FirebaseException {
-      /* Keep the last activated skin offline. */
-    }
-  }, onError: (Object _) {});
-  await remote.fetchAndActivate();
-  winterMap.value = remote.getBool(winterKey);
-}
-
-Future<void> setAlerts(bool enabled) async {
+Future<void> setAlerts(bool enabled, {bool adventure = false}) async {
+  final topic = adventure ? 'stepquest_updates' : reminderTopic;
+  final flag = adventure ? adventureUpdates : reminders;
+  final key = adventure ? 'stepquest.notifications' : 'questAlerts';
   final fcm = FirebaseMessaging.instance;
   if (enabled) {
     final permission = await fcm.requestPermission();
@@ -136,13 +125,15 @@ Future<void> setAlerts(bool enabled) async {
       throw StateError('Allow notifications in Android Settings first.');
     }
     await fcm.setAutoInitEnabled(true);
-    await fcm.subscribeToTopic(reminderTopic);
+    await fcm.subscribeToTopic(topic);
   } else {
-    await fcm.unsubscribeFromTopic(reminderTopic);
-    await fcm.setAutoInitEnabled(false);
+    await fcm.unsubscribeFromTopic(topic);
+    if (!(adventure ? reminders : adventureUpdates).value) {
+      await fcm.setAutoInitEnabled(false);
+    }
   }
-  await (await SharedPreferences.getInstance()).setBool('questAlerts', enabled);
-  reminders.value = enabled;
+  await (await SharedPreferences.getInstance()).setBool(key, enabled);
+  flag.value = enabled;
 }
 
 Future<void> setDiagnostics(bool enabled) async {
