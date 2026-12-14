@@ -1,0 +1,24 @@
+{
+  "parameters": {
+    "show_adventure_banner": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "description": "Toggle the in-app adventure announcement without an APK update.",
+      "valueType": "BOOLEAN"
+    },
+    "adventure_banner": {
+      "defaultValue": {
+        "value": "Every step counts. Choose a comfortable goal today."
+      },
+      "valueType": "STRING"
+    },
+    "winter_map": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "description": "Show the winter North Gate map in connected adventures.",
+      "valueType": "BOOLEAN"
+    }
+  }
+}

@@ -1,0 +1,33 @@
+✔ BalanceReplay: frozen next-day outcomes are used for scoring only (0.883917ms)
+ℹ Adaptive: 3/3 completed, 3 rest, 0 above cap, 0 flagged walks
+ℹ Fixed: 2/3 completed, 3 rest, 0 above cap, 0 flagged walks
+✔ selection respects rest, consent, completed valid days and cap boundaries (0.110208ms)
+✔ a measured zero counts toward the median, a missing reading does not (0.063417ms)
+[2026-12-13T06:30:26.042Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x1430b2f9 error. Code: 7 Message: 7 PERMISSION_DENIED:
+evaluation error at L17:24 for 'update' @ L17, false for 'update' @ L17
+[2026-12-13T06:30:26.050Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x1430b2fa error. Code: 7 Message: 7 PERMISSION_DENIED:
+evaluation error at L17:24 for 'update' @ L17, false for 'update' @ L17
+[2026-12-13T06:30:26.095Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x1430b2fd error. Code: 7 Message: 7 PERMISSION_DENIED:
+false for 'create' @ L24
+[2026-12-13T06:30:26.101Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x1430b2fe error. Code: 7 Message: 7 PERMISSION_DENIED: No matching allow statements
+[2026-12-13T06:30:26.107Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x1430b2ff error. Code: 7 Message: 7 PERMISSION_DENIED:
+false for 'create' @ L33
+[2026-12-13T06:30:26.118Z]  @firebase/firestore: Firestore (12.19.0): GrpcConnection RPC 'Write' stream 0x1430b300 error. Code: 7 Message: 7 PERMISSION_DENIED: No matching allow statements
+✔ owners can submit immutable inputs and cannot edit protected game state (859.150333ms)
+✔ step replay, device anchoring and concurrent spending preserve energy and inventory (2939.592875ms)
+✔ daily claims enforce UTC expiry and target and score once under contention (3493.004541ms)
+✔ daily assignment uses the previous seven UTC dates and survives retries, rest and timezone changes (146.743083ms)
+✔ ProgressionRestore: abort before commit leaves no partial reward; retry commits it once (44.234542ms)
+✔ a sensor warning persists across later batches and overrides an unclaimed walking assignment (75.733583ms)
+✔ EncounterReplay: a retry returns the original receipt and ignores later level changes (36.103208ms)
+✔ a rest quest advances the story once without awarding guild points or walking XP (57.755208ms)
+✔ server pace check quarantines a spike and prevents spending or claiming its steps (68.7145ms)
+✔ a first reading cannot exceed the time available since UTC midnight (12.978791ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7938.200209

@@ -1,0 +1,29 @@
+name: stepquest
+description: Local Android step ingestion for StepQuest.
+publish_to: none
+version: 0.1.0+1
+environment:
+  sdk: ^3.13.3
+dependencies:
+  cloud_firestore: ^7.2.0
+  firebase_analytics: ^13.1.0
+  firebase_auth: ^7.1.0
+  firebase_core: ^5.2.0
+  firebase_crashlytics: ^6.1.0
+  firebase_messaging: ^17.1.0
+  firebase_remote_config: ^7.1.0
+  firebase_storage: ^14.1.0
+  flutter:
+    sdk: flutter
+  google_sign_in: ^7.2.0
+  image_picker: ^1.2.4
+  shared_preferences: ^2.5.6
+  uuid: 4.6.0
+dev_dependencies:
+  integration_test:
+    sdk: flutter
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+flutter:
+  uses-material-design: true

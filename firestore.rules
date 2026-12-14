@@ -1,0 +1,71 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) { return request.auth != null && request.auth.uid == uid; }
+    function day(value) { return value is string && value.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}'); }
+    function id(value) { return value.matches('[a-zA-Z0-9_-]{1,100}'); }
+    function profile(data) {
+      return data.displayName is string && data.displayName.size() >= 2
+        && data.displayName.size() <= 20 && data.displayName.matches('[^[:space:]].*[^[:space:]]')
+        && data.avatar in ['scout', 'mage', 'knight'];
+    }
+
+    match /users/{uid} {
+      allow read: if owner(uid);
+      allow create: if owner(uid) && request.resource.data.keys().hasOnly(['displayName','avatar'])
+        && profile(request.resource.data);
+      allow update: if owner(uid) && request.resource.data.diff(resource.data).affectedKeys()
+        .hasOnly(['displayName','avatar']) && profile(request.resource.data);
+
+      match /{group}/{doc} {
+        allow read: if owner(uid) && group in ['days','quests','inventory','receipts','stepBatches','rewardRequests','guildRequests'];
+      }
+      match /stepBatches/{batch} {
+        allow create: if owner(uid) && id(batch)
+          && request.resource.data.keys().hasOnly(['tracker','day','steps','anomaly','complete'])
+          && request.resource.data.get('complete', true) is bool
+          && request.resource.data.get('anomaly', false) is bool
+          && request.resource.data.tracker is string && id(request.resource.data.tracker)
+          && day(request.resource.data.day) && request.resource.data.steps is int
+          && request.resource.data.steps >= 0 && request.resource.data.steps <= 100000;
+      }
+      match /guildRequests/{key} {
+        allow create: if owner(uid) && id(key) && (
+          (request.resource.data.keys().hasOnly(['action','name'])
+            && request.resource.data.action == 'createGuild'
+            && request.resource.data.name is string && request.resource.data.name.size() >= 2
+            && request.resource.data.name.size() <= 20) ||
+          (request.resource.data.keys().hasOnly(['action','code'])
+            && request.resource.data.action == 'joinGuild'
+            && request.resource.data.code is string && request.resource.data.code.matches('[A-F0-9]{12}')) ||
+          (request.resource.data.keys().hasOnly(['action'])
+            && request.resource.data.action in ['leaveGuild','rotateInvite']));
+      }
+      match /rewardRequests/{key} {
+        allow create: if owner(uid) && id(key) && (
+          (request.resource.data.keys().hasOnly(['kind','day','cap','rest','consent'])
+            && request.resource.data.kind == 'assign' && day(request.resource.data.day)
+            && request.resource.data.cap is int && request.resource.data.cap >= 0
+            && request.resource.data.cap <= 100000 && request.resource.data.rest is bool
+            && request.resource.data.consent is bool) ||
+          (request.resource.data.keys().hasOnly(['kind']) && request.resource.data.kind == 'gatekeeper') ||
+          (request.resource.data.keys().hasOnly(['kind','day']) && request.resource.data.kind == 'daily'
+            && day(request.resource.data.day)));
+      }
+    }
+    match /guilds/{guild} {
+      function member() { return request.auth != null &&
+        exists(/databases/$(database)/documents/guilds/$(guild)/members/$(request.auth.uid)); }
+      allow read: if member();
+      match /members/{uid} {
+        allow update: if owner(uid) && member()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName'])
+          && request.resource.data.displayName == getAfter(/databases/$(database)/documents/users/$(uid)).data.displayName
+          && getAfter(/databases/$(database)/documents/users/$(uid)).data.guildId == guild;
+      }
+      match /{group}/{doc} {
+        allow read: if member() && group in ['members','scores','days'];
+      }
+    }
+  }
+}

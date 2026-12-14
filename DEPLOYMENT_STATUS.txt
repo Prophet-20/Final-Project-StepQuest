@@ -1,0 +1,27 @@
+StepQuest — December 13, 2026
+
+Recovery completed in /Users/2fly/Developer/StepQuest-Submission.
+Original iCloud folder remains preserved. Use this Developer checkout for future work.
+
+Firebase deployment completed using mo.abdi.mo14@gmail.com to stepquest-gsu-bc26:
+- Firestore rules and indexes
+- processStepBatch
+- processRewardRequest
+- processGuildRequest
+
+All 14 Flutter tests, 16 backend tests and 1 live Android integration test passed. Static analysis passed.
+Live Firebase smoke checks passed and temporary test accounts/documents were removed.
+ARM64 release APK built and installed on the Android emulator.
+Offline cold-start/reconnect check passed with unchanged reward state.
+See docs/DEPLOYMENT_AND_TESTS.md for current detail and submission gaps.
+
+Extended Firebase services (December 13):
+- Email/password and Google providers enabled; guest linking, sign-in and reset UI added
+- Private Storage photo rules deployed and eight live account/Storage assertions passed
+- Remote Config announcement parameters published; Android fetch verified
+- FCM foreground emulator delivery verified; topic and notification-open flows implemented
+- Android account upgrade/sign-out/sign-in integration test passed
+- Original live Android game-flow regression test passed again
+- Analytics instrumentation and Crashlytics diagnostics implemented; console reporting not yet verified
+- Analytics linking requires Blake’s project-owner permissions
+See deployment report for remaining manual checks.

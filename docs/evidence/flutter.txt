@@ -1,0 +1,7 @@
+Formatted 1 file (0 changed) in 0.00 seconds.
+Analyzing stepquest...
+No issues found! (ran in 1.7s)
+00:00 +0: loading test/widget_test.dart
+00:00 +0: denied tracking leaves the isolated replay available
+00:00 +1: missing activity, measured zero, failed sync and foreground retry
+00:00 +2: All tests passed!

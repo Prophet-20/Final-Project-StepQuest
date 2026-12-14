@@ -1,0 +1,1 @@
+SensorReplay passed: 60 credited steps. Raw sum including delayed sample: 567.
