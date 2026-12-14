@@ -1,5 +1,11 @@
 # StepQuest
 
+[Download the full Android app](https://github.com/Prophet-20/Final-Project-StepQuest/raw/refs/heads/main/downloads/StepQuest.apk)
+
+This December 13 build includes both teammates’ work. Use **Continue adventure** for the Firebase game and step counter. **Practice demo** uses simulated activity. The release build uses the development signing key for classroom testing.
+
+The APK was installed on an Android emulator. The account screen and all five practice tabs opened successfully. All 16 Flutter tests and 17 backend, challenge and rules tests passed. A physical walk was outside this check.
+
 StepQuest turns everyday walking into progress in a fantasy RPG. A student can earn energy between classes, spend 500 energy at the gate and still count those steps toward a daily quest.
 
 This checkout combines Blake Cantave’s Android step tracking, Firestore transactions, progression and daily challenges with Mohamed Mohamed’s navigation, character, encounters and guilds. The [project review](docs/coverage.md) shows how this work fits into the team’s proposal and which features still need a check in the combined app.
