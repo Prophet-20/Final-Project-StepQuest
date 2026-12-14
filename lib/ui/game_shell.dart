@@ -1,3 +1,6 @@
+import '../cloud.dart';
+import '../portrait.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -376,48 +379,56 @@ class _GameShellState extends State<GameShell> {
           : 'Your journey starts here.',
       'Small steps build something bigger. Choose your next destination.',
     ),
-    Container(
-      height: 210,
-      margin: const EdgeInsets.only(bottom: 20),
-      decoration: BoxDecoration(
-        color: forest,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Stack(
-        children: [
-          Positioned.fill(child: CustomPaint(painter: TrailPainter())),
-          const Positioned(
-            left: 24,
-            top: 24,
-            child: Text(
-              'NORTH GATE\nThe outpost awaits',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
+    ValueListenableBuilder<bool>(
+      valueListenable: winterMap,
+      builder: (context, seasonal, _) {
+        final winter = seasonal && !repo.isDemo;
+        return Container(
+          height: 210,
+          margin: const EdgeInsets.only(bottom: 20),
+          decoration: BoxDecoration(
+            color: winter ? const Color(0xff244768) : forest,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Stack(
+            children: [
+              Positioned.fill(child: CustomPaint(painter: TrailPainter())),
+              Positioned(
+                left: 24,
+                top: 24,
+                child: Text(
+                  winter
+                      ? 'WINTER PASS\nSnow at the north gate'
+                      : 'NORTH GATE\nThe outpost awaits',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
-            ),
+              const Positioned(
+                right: 28,
+                bottom: 24,
+                child: Icon(
+                  Icons.castle_outlined,
+                  size: 80,
+                  color: Color(0xFFDDC787),
+                ),
+              ),
+              const Positioned(
+                left: 24,
+                bottom: 24,
+                child: Icon(
+                  Icons.navigation_outlined,
+                  color: Colors.white,
+                  size: 32,
+                ),
+              ),
+            ],
           ),
-          const Positioned(
-            right: 28,
-            bottom: 24,
-            child: Icon(
-              Icons.castle_outlined,
-              size: 80,
-              color: Color(0xFFDDC787),
-            ),
-          ),
-          const Positioned(
-            left: 24,
-            bottom: 24,
-            child: Icon(
-              Icons.navigation_outlined,
-              color: Colors.white,
-              size: 32,
-            ),
-          ),
-        ],
-      ),
+        );
+      },
     ),
     panel(
       Wrap(
@@ -484,10 +495,21 @@ class _GameShellState extends State<GameShell> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Center(
-            child: CircleAvatar(
-              radius: 44,
-              backgroundColor: const Color(0xFFE5EBDD),
-              child: Icon(avatarIcon(avatar), size: 48, color: forest),
+            child: Builder(
+              builder: (_) {
+                final icon = CircleAvatar(
+                  radius: 44,
+                  backgroundColor: const Color(0xFFE5EBDD),
+                  child: Icon(avatarIcon(avatar), size: 48, color: forest),
+                );
+                return repo.isDemo
+                    ? icon
+                    : Portrait(
+                        key: ValueKey(repo.uid),
+                        uid: repo.uid,
+                        fallback: icon,
+                      );
+              },
             ),
           ),
           const SizedBox(height: 24),

@@ -1,3 +1,8 @@
+import 'dart:async';
+
+import 'cloud.dart';
+import 'account.dart';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -50,6 +55,78 @@ class Welcome extends StatefulWidget {
 
 class _WelcomeState extends State<Welcome> {
   bool busy = false;
+  late final StreamSubscription<bool> _notifications;
+  @override
+  void initState() {
+    super.initState();
+    _notifications = questOpens.stream.listen((opened) {
+      if (!mounted) return;
+      if (opened) {
+        openQuest();
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Your daily quest is ready to check.'),
+          action: SnackBarAction(label: 'Open', onPressed: openQuest),
+        ),
+      );
+    });
+    unawaited(
+      prepareCloud().catchError((Object _) {
+        /* Retry on demand. */
+      }),
+    );
+  }
+
+  @override
+  void dispose() {
+    _notifications.cancel();
+    super.dispose();
+  }
+
+  bool openingQuest = false;
+  Future<void> openQuest() async {
+    if (openingQuest || !mounted) return;
+    openingQuest = true;
+    try {
+      // Notification data is only a navigation hint. Reload the authenticated player's quest.
+      await QuestRepository.connect();
+      if (mounted) {
+        await Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const QuestScreen()));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Reconnect to check your daily quest.')),
+        );
+      }
+    } finally {
+      openingQuest = false;
+    }
+  }
+
+  Future<void> account() async {
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await prepareCloud();
+      if (mounted) {
+        await Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const AccountScreen()));
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => error = 'Could not open account settings. Try again.');
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   String? error;
   Future<void> open(bool demo) async {
     setState(() {
@@ -135,9 +212,14 @@ class _WelcomeState extends State<Welcome> {
                   onPressed: busy ? null : () => open(true),
                   child: const Text('Practice demo'),
                 ),
+                TextButton.icon(
+                  onPressed: busy ? null : account,
+                  icon: const Icon(Icons.manage_accounts_outlined),
+                  label: const Text('Account and settings'),
+                ),
                 const SizedBox(height: 16),
                 const Text(
-                  'Adventure uses this installation’s Firebase player. Practice saves separately on this device and uses simulated activity.',
+                  'Continue uses your signed-in player or starts a guest. Practice saves separately on this device and uses simulated activity.',
                 ),
                 if (busy) const LinearProgressIndicator(),
                 if (error != null) Text(error!),

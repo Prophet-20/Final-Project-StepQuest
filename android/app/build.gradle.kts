@@ -1,7 +1,19 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
+    id("com.google.gms.google-services") apply false
+    id("com.google.firebase.crashlytics") apply false
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Keep the demo build isolated from the hosted Firebase project at native startup.
+val demoBackend = (project.findProperty("dart-defines") as? String).orEmpty()
+    .split(",").any { String(Base64.getDecoder().decode(it)) == "STEPQUEST_EMULATORS=true" }
+if (!demoBackend) {
+    apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
 }
 
 android {

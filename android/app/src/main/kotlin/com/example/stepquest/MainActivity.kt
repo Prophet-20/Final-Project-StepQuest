@@ -11,7 +11,9 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity(), SensorEventListener {
-    private val prefs by lazy { getSharedPreferences("step_ingestion", MODE_PRIVATE) }
+    private val original by lazy { getSharedPreferences("step_ingestion", MODE_PRIVATE) }
+    private var profile = "unbound"
+    private val prefs get() = getSharedPreferences(profile, MODE_PRIVATE)
     private val sensors by lazy { getSystemService(SENSOR_SERVICE) as SensorManager }
     private lateinit var channel: MethodChannel
     private var tracking = false
@@ -24,6 +26,30 @@ class MainActivity : FlutterActivity(), SensorEventListener {
         channel = MethodChannel(engine.dartExecutor.binaryMessenger, "stepquest/steps")
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
+                "player" -> {
+                    val uid = call.arguments as? String
+                    sensors.unregisterListener(this)
+                    tracking = false
+                    status = "Ready"
+                    val last = original.getString("active", null)
+                    if (last != null && last != uid) {
+                        val old = if (original.getString("owner", null) == last) original else
+                            getSharedPreferences("steps_" + last, MODE_PRIVATE)
+                        // Do not attribute a different player's later walking to this one.
+                        old.edit().remove("boot").remove("enabled").apply()
+                    }
+                    original.edit().putString("active", uid).apply()
+                    if (uid == null) {
+                        profile = "unbound"
+                        result.success(null)
+                        return@setMethodCallHandler
+                    }
+                    // Preserve the original installation's checkpoints for its first player.
+                    if (!original.contains("owner")) original.edit().putString("owner", uid).apply()
+                    profile = if (original.getString("owner", null) == uid) "step_ingestion" else "steps_" + uid
+                    if (foreground && prefs.getBoolean("enabled", false)) listen()
+                    result.success(null)
+                }
                 "snapshot" -> result.success(snapshot())
                 "questSteps" -> {
                     val today = Math.floorDiv(System.currentTimeMillis(), 86_400_000L)

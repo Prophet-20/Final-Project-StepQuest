@@ -4,6 +4,10 @@ StepQuest turns everyday walking into progress in a fantasy RPG. A student can e
 
 This checkout combines Blake Cantave’s Android step tracking, Firestore transactions, progression and daily challenges with Mohamed Mohamed’s navigation, character, encounters and guilds. The [project review](docs/coverage.md) shows how this work fits into the team’s proposal and which features still need a check in the combined app.
 
+## Accounts, portraits and Firebase
+
+Open **Account and settings** to save guest progress, sign in, reset a password or change reminders and diagnostics. Open the character editor to upload a private portrait. The [Firebase guide](docs/firebase-services.md) covers the seasonal map, quest funnel, crash reports and step-by-step tests. Build from this branch to try the new controls.
+
 ## Try it on an Android emulator
 
 Use Flutter 3.47.3 with Dart 3.13.3, Node 22, JDK 21 or newer and the Firebase CLI. Open the app folder containing `pubspec.yaml`. Start an Android emulator, then run these commands in the first terminal.
@@ -11,7 +15,7 @@ Use Flutter 3.47.3 with Dart 3.13.3, Node 22, JDK 21 or newer and the Firebase C
 ```sh
 flutter pub get
 npm --prefix functions ci
-firebase emulators:start --only auth,firestore,functions --project demo-stepquest
+firebase emulators:start --only auth,firestore,functions,storage --project demo-stepquest
 ```
 
 Leave the services running. In a second terminal in the same folder, run the app.
@@ -40,15 +44,15 @@ On a phone with a step counter, tap **Enable tracking** and grant activity acces
 
 ## What passed locally
 
-On December 13, 2026, both Flutter widget tests and all 13 backend and challenge tests passed. The Android emulator restored 109 XP, level 2, attack 2, one rune and the same receipt after an offline restart. A physical walking test is still open.
+On December 13, 2026, all 16 Flutter tests and 17 backend, rules and challenge tests passed. The Android emulator restored 109 XP, level 2, attack 2, one rune and the same receipt after an offline restart. A physical walking test is still open.
 
-The newest pace checks are local. Use the emulator workflow above to test them. The hosted check below ran against the earlier version.
+The hosted smoke check below describes the earlier integration build. See the Firebase guide for the latest verification.
 
 ## Shared Firebase project
 
-The default Android build connects to [StepQuest](https://console.firebase.google.com/project/stepquest-gsu-bc26/overview), project ID `stepquest-gsu-bc26`. It uses the registered Android package `com.example.stepquest` and anonymous sign-in. Each installation has its own player. To grant your teammate console access, add their Google account under **Project settings → Users and permissions**.
+The default Android build connects to [StepQuest](https://console.firebase.google.com/project/stepquest-gsu-bc26/overview), project ID `stepquest-gsu-bc26`. It uses the registered Android package `com.example.stepquest` with guest, email and Google sign-in. Guests start with an installation-specific player. To grant your teammate console access, add their Google account under **Project settings → Users and permissions**.
 
-The shared project uses Blaze billing. Its default Firestore database, rules, index and anonymous Authentication are live. The Firestore-triggered functions `processStepBatch` and `processRewardRequest` run in `us-central1`. Run `flutter run` on an Android device with internet access to use this backend.
+The shared project uses Blaze billing. Its default Firestore database, rules, index and Authentication are live. The Firestore-triggered functions `processStepBatch`, `processRewardRequest` and `processGuildRequest` run in `us-central1`. Run `flutter run` on an Android device with internet access to use this backend.
 
 A hosted check submitted 500 synthetic steps and a Gatekeeper request using a temporary anonymous account. The server credited 500 steps, spent 500 energy, awarded 10 XP and one rune, and wrote both receipts. The test account and records were removed afterward.
 
@@ -66,4 +70,4 @@ The combined app includes character setup, encounters, guild creation/joining/le
 
 See [deployment and verification](docs/DEPLOYMENT_AND_TESTS.md) for current evidence and remaining submission gaps. Do not treat passing automated tests as evidence of a physical walking test or a complete set of course services.
 
-[Download the tested ARM64 APK](https://github.com/Prophet-20/Final-Project-StepQuest/releases/tag/integration-2026-12-13). This is an integrated preview, not a claim that all final-course requirements are complete.
+[Download the earlier integrated ARM64 APK](https://github.com/Prophet-20/Final-Project-StepQuest/releases/tag/integration-2026-12-13). This is an integrated preview, not a claim that all final-course requirements are complete.

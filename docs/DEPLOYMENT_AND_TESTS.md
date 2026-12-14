@@ -38,13 +38,9 @@ anonymous player. Run `flutter test integration_test/live_app_test.dart -d emula
 Its final `QA_ANDROID_CLEANUP` line identifies only the test documents to remove;
 never delete an entire collection to clean up this test.
 
-## Submission still incomplete
+## New Firebase work
 
-This build uses anonymous authentication. The course requirements previously
-reviewed also call for email/password sign-in, reset and a social provider,
-Storage media, FCM, Remote Config, Analytics and Crashlytics. Those features
-are not implemented in this integrated branch. Confirm ownership with the team
-and complete them before describing the whole course project as finished.
+The results above describe the earlier integrated APK. The [Firebase service guide](firebase-services.md) covers the account, portrait, notification, map, Analytics and Crashlytics changes in this branch. It distinguishes verified results from device checks still open.
 
 The final PowerPoint and joint 20–25 minute video also remain outstanding.
 Each presenter must explain their own work; the team must cover STE-U1 and

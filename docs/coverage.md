@@ -2,7 +2,7 @@
 
 **Undergraduate track · December 13, 2026**
 
-This review covers the local StepQuest app and the work assigned to Blake Cantave in the November proposal. Mohamed Mohamed owns navigation, character setup, encounter screens and guild features. The local tests cover parts of those workflows where they use the shared backend. Mohamed’s latest screens and the merged team build still need a separate review.
+This branch combines Blake Cantave’s activity, quest and Firebase work with Mohamed Mohamed’s navigation, character, encounter and guild screens. See [the earlier integrated tests](DEPLOYMENT_AND_TESTS.md) and [the new Firebase checks](firebase-services.md) for the two builds.
 
 ## Proposal commitments
 
@@ -30,19 +30,7 @@ The [course project page](https://codd.cs.gsu.edu/~lhenry23/mad/Projects/Project
 
 ## Firebase requirements across the team
 
-| Service | Evidence in this checkout | Remaining team verification |
-| --- | --- | --- |
-| Authentication | Anonymous sign-in restores the same installation’s player. | Email and password, a social provider, roles and password reset. |
-| Firestore | [Field guide](firestore.md), live listeners, rules, score index and offline recovery. | Confirm the integrated app uses the same fields and test member access. |
-| Storage | No upload flow verified here. | Upload and retrieve an avatar, show progress and reject unauthorized access. |
-| Cloud Messaging | No message flow verified here. | Test a topic notification, foreground alert and deep link. |
-| Cloud Functions | Two Firestore triggers handle steps and rewards. | Compare the deployed version with the local changes and repeat the pace checks after deployment. |
-| Remote Config | No runtime toggle verified here. | Show a fetched flag changing the app while it runs. |
-| Analytics | No funnel verified here. | Check the viewed, accepted and claimed events without recording names or step counts. |
-| Crashlytics | No crash report verified here. | Confirm a controlled test crash resolves to readable code locations. |
-| Featured AI Logic | [Rule-based selection and baseline](challenges.md) run on synthetic data. | Verify the stored target and reason in the integrated app. |
-
-App Check is optional for this track. The other rows need evidence from the combined project. A missing result here does not establish what another branch contains.
+The [service guide](firebase-services.md) describes authentication and roles, Storage, reminders, Remote Config, Analytics and Crashlytics. The [field guide](firestore.md) covers Firestore and the transaction handlers. See [BalanceReplay](challenges.md) for the featured challenge selection. App Check is optional and remains outside this implementation.
 
 ## Before the team submits
 

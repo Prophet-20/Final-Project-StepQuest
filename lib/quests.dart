@@ -2,52 +2,29 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'firebase_options.dart';
+import 'cloud.dart';
 
 typedef Data = Map<String, dynamic>;
 
 class QuestRepository {
   QuestRepository(this.user);
   final DocumentReference<Data> user;
-  static Future<QuestRepository>? _connection;
-
+  static QuestRepository? _current;
   static Future<QuestRepository> connect() async {
-    try {
-      return await (_connection ??= _open());
-    } catch (_) {
-      _connection = null;
-      rethrow;
-    }
-  }
-
-  static Future<QuestRepository> _open() async {
-    const host = String.fromEnvironment(
-      'EMULATOR_HOST',
-      defaultValue: '10.0.2.2',
-    );
-    const useEmulators = bool.fromEnvironment('STEPQUEST_EMULATORS');
-    final app = await Firebase.initializeApp(
-      options: useEmulators
-          ? const FirebaseOptions(
-              projectId: 'demo-stepquest',
-              apiKey: 'ADemoProjectApiKey000000000000000000000',
-              appId: '1:1:android:1',
-              messagingSenderId: '1',
-            )
-          : stepQuestAndroidOptions,
-    );
-    final db = FirebaseFirestore.instanceFor(app: app);
-    final auth = FirebaseAuth.instanceFor(app: app);
-    if (useEmulators) {
-      db.useFirestoreEmulator(host, 8080, automaticHostMapping: false);
-      await auth.useAuthEmulator(host, 9099, automaticHostMapping: false);
-    }
+    await prepareCloud();
+    final auth = FirebaseAuth.instance;
     final player = auth.currentUser ?? (await auth.signInAnonymously()).user!;
-    return QuestRepository(db.collection('users').doc(player.uid));
+    if (_current?.user.id != player.uid) {
+      await bindPlayer();
+      _current = QuestRepository(
+        FirebaseFirestore.instance.collection('users').doc(player.uid),
+      );
+    }
+    return _current!;
   }
 
   Future<Data> request(String collection, String prefix, Data input) async {
@@ -152,6 +129,7 @@ class _QuestScreenState extends State<QuestScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(recordQuest(QuestEvent.viewed));
     clock = Timer.periodic(const Duration(seconds: 1), (_) {
       final next = dateKey(DateTime.now());
       if (day != next) {
@@ -212,6 +190,7 @@ class _QuestScreenState extends State<QuestScreen> {
                 'rest': rest,
               },
       );
+      unawaited(recordQuest(confirmedEvent(result['status'] as String?)));
       if (mounted) {
         setState(
           () => message = switch (result['status']) {
