@@ -1,0 +1,13 @@
+{
+  "parameters": {
+    "show_adventure_banner": {
+      "defaultValue": {"value": "true"},
+      "valueType": "BOOLEAN",
+      "description": "Toggle the adventure announcement without an APK update."
+    },
+    "adventure_banner": {
+      "defaultValue": {"value": "Every step counts. Choose a comfortable goal today."},
+      "valueType": "STRING"
+    }
+  }
+}

@@ -40,13 +40,42 @@ never delete an entire collection to clean up this test.
 
 ## Submission still incomplete
 
-This build uses anonymous authentication. The course requirements previously
-reviewed also call for email/password sign-in, reset and a social provider,
-Storage media, FCM, Remote Config, Analytics and Crashlytics. Those features
-are not implemented in this integrated branch. Confirm ownership with the team
-and complete them before describing the whole course project as finished.
+The extended build adds email/password registration, guest-account linking,
+sign-in, password reset and Google sign-in. Email/password and Google providers
+are enabled in the team project; the Android signing fingerprint is registered.
+The live Android account test confirms guest UID preservation and sign-out/sign-in.
+Google account chooser completion and receipt of a reset email still need a
+human-owned account test; no personal account password was used by automation.
 
-The final PowerPoint and joint 20–25 minute video also remain outstanding.
+Storage profile photos use authenticated downloads and owner-only rules (JPEG/PNG,
+up to 2 MB). Live REST checks passed for owner upload/download, cross-user read/write
+denials, non-image denial and oversized upload denial. Temporary identities and
+photo objects were removed. Photo picking on a physical device remains a manual check.
+
+Remote Config version 1 publishes `show_adventure_banner` and `adventure_banner`.
+The Android integration test fetched and displayed the expected service value.
+The app listens for config updates and activates changes; a console-driven live
+change/rollback demonstration remains to be recorded.
+
+FCM foreground delivery passed using a message sent only to the disposable
+emulator token. The app supports optional `stepquest_updates` topic subscription,
+foreground notices, and allowlisted quest/battle/guild destinations on notification
+open. Background/terminated notification taps and topic opt-in still need device
+verification. Tokens are not printed or committed.
+
+Analytics events: `adventure_opened`, `quest_requested`, `quest_result`, and
+`adventure_result`. A funnel can filter `quest_result` by kind/status to distinguish
+assignment, claim and rejection. No email, display name or step counts are logged.
+**Analytics linking is blocked by project permissions:** the Firebase console
+explicitly requires the project owner to manage Analytics. Blake must link it;
+no Analytics report or funnel has been verified yet.
+
+Crashlytics build integration, Flutter/platform error handlers, and deliberate
+nonfatal/fatal diagnostic controls are implemented. Test crash delivery in the
+console has not yet been verified. These are implementation claims, not evidence
+of completed end-to-end reporting.
+
+A 15-slide PowerPoint draft with speaker notes is included at `docs/StepQuest-Presentation-Draft.pptx`. Every slide was rendered and reviewed, and the saved PPTX passed structural/layout checks. The team must review it and record the joint 20–25 minute video.
 Each presenter must explain their own work; the team must cover STE-U1 and
 STE-U2. README must link to the final deck and tested APK. Final iCollege
 submission requires the repository URL and accessible video URL.
@@ -58,3 +87,7 @@ restored from the exact file-writing commands in this project chat and combined
 with Blake's latest GitHub code at `47fa92d`. The guild backend and merged
 transactions match their prior Git hashes; the complete suite was rerun after
 recovery. The original folder was preserved.
+
+## Extended release artifact
+
+The `services-2026-12-13` prerelease includes the extended ARM64 APK and presentation draft. APK SHA-256: `ec7fcf7e4ccdedf87e8b08d33643b59e4dc533d533b84e2159d7673688d25e51`. The APK installed and launched in release mode on the disposable Android emulator. The source passed clean analysis, 14 Flutter tests and three live Android tests. The unchanged backend previously passed 16 tests.

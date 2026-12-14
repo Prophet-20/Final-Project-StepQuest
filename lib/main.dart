@@ -6,6 +6,9 @@ import 'data/firebase_repository.dart';
 import 'ui/game_shell.dart';
 import 'quests.dart';
 import 'steps.dart';
+import 'ui/account_screen.dart';
+import 'services/push_messages.dart';
+import 'services/app_services.dart';
 export 'steps.dart' show StepIngestion;
 
 void main() {
@@ -49,6 +52,30 @@ class Welcome extends StatefulWidget {
 }
 
 class _WelcomeState extends State<Welcome> {
+  @override
+  void initState() {
+    super.initState();
+    PushMessages.destination.addListener(openNotification);
+    QuestRepository.initialize()
+        .then((_) => PushMessages.start())
+        .catchError((Object _) {});
+  }
+
+  void openNotification() {
+    if (mounted &&
+        !busy &&
+        PushMessages.destination.value != null &&
+        ModalRoute.of(context)?.isCurrent == true) {
+      open(false);
+    }
+  }
+
+  @override
+  void dispose() {
+    PushMessages.destination.removeListener(openNotification);
+    super.dispose();
+  }
+
   bool busy = false;
   String? error;
   Future<void> open(bool demo) async {
@@ -62,6 +89,7 @@ class _WelcomeState extends State<Welcome> {
         repo = DemoRepository(await SharedPreferences.getInstance());
       } else {
         repo = FirebaseGameRepository((await QuestRepository.connect()).user);
+        await AppServices.event('adventure_opened');
       }
       if (!mounted) return;
       await Navigator.of(context).push(
@@ -134,6 +162,19 @@ class _WelcomeState extends State<Welcome> {
                 OutlinedButton(
                   onPressed: busy ? null : () => open(true),
                   child: const Text('Practice demo'),
+                ),
+                TextButton.icon(
+                  onPressed: busy
+                      ? null
+                      : () async {
+                          await Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const AccountScreen(),
+                            ),
+                          );
+                        },
+                  icon: const Icon(Icons.account_circle_outlined),
+                  label: const Text('Account and sign-in'),
                 ),
                 const SizedBox(height: 16),
                 const Text(

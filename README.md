@@ -46,7 +46,7 @@ The newest pace checks are local. Use the emulator workflow above to test them. 
 
 ## Shared Firebase project
 
-The default Android build connects to [StepQuest](https://console.firebase.google.com/project/stepquest-gsu-bc26/overview), project ID `stepquest-gsu-bc26`. It uses the registered Android package `com.example.stepquest` and anonymous sign-in. Each installation has its own player. To grant your teammate console access, add their Google account under **Project settings → Users and permissions**.
+The default Android build connects to [StepQuest](https://console.firebase.google.com/project/stepquest-gsu-bc26/overview), project ID `stepquest-gsu-bc26`. It uses the registered Android package `com.example.stepquest`. Continue as a guest, or use **Account and sign-in** to save a guest adventure to email/password or Google. Existing-account sign-in loads that account’s adventure; it does not merge a different guest’s progress. To grant your teammate console access, add their Google account under **Project settings → Users and permissions**.
 
 The shared project uses Blaze billing. Its default Firestore database, rules, index and anonymous Authentication are live. The Firestore-triggered functions `processStepBatch` and `processRewardRequest` run in `us-central1`. Run `flutter run` on an Android device with internet access to use this backend.
 
@@ -66,4 +66,11 @@ The combined app includes character setup, encounters, guild creation/joining/le
 
 See [deployment and verification](docs/DEPLOYMENT_AND_TESTS.md) for current evidence and remaining submission gaps. Do not treat passing automated tests as evidence of a physical walking test or a complete set of course services.
 
-[Download the tested ARM64 APK](https://github.com/Prophet-20/Final-Project-StepQuest/releases/tag/integration-2026-12-13). This is an integrated preview, not a claim that all final-course requirements are complete.
+[Download the tested ARM64 APK](https://github.com/Prophet-20/Final-Project-StepQuest/releases/tag/services-2026-12-13). This is an integrated preview, not a claim that all final-course requirements are complete.
+
+## Team presentation
+
+- [PowerPoint draft with speaker notes](docs/StepQuest-Presentation-Draft.pptx)
+- [Recording plan and final checks](docs/RECORDING_GUIDE.md)
+
+The 15-slide draft covers both teammates, STE-U1, STE-U2, Mohamed’s UI lifecycle walkthrough and Blake’s testing example. Review the remaining service/device checks before recording. Analytics linking requires Blake’s project-owner account. The final joint video has not been recorded or submitted.

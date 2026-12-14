@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'firebase_options.dart';
+import 'services/app_services.dart';
+import 'services/push_messages.dart';
 
 typedef Data = Map<String, dynamic>;
 
@@ -14,6 +16,19 @@ class QuestRepository {
   QuestRepository(this.user);
   final DocumentReference<Data> user;
   static Future<QuestRepository>? _connection;
+  static Future<void>? _initialization;
+  static late FirebaseApp firebaseApp;
+  static FirebaseAuth get auth => FirebaseAuth.instanceFor(app: firebaseApp);
+  static FirebaseFirestore get db =>
+      FirebaseFirestore.instanceFor(app: firebaseApp);
+
+  static void resetConnection() => _connection = null;
+
+  static Future<void> initialize() =>
+      _initialization ??= _initialize().catchError((Object error) {
+        _initialization = null;
+        throw error;
+      });
 
   static Future<QuestRepository> connect() async {
     try {
@@ -24,13 +39,14 @@ class QuestRepository {
     }
   }
 
-  static Future<QuestRepository> _open() async {
+  static Future<void> _initialize() async {
     const host = String.fromEnvironment(
       'EMULATOR_HOST',
       defaultValue: '10.0.2.2',
     );
     const useEmulators = bool.fromEnvironment('STEPQUEST_EMULATORS');
     final app = await Firebase.initializeApp(
+      name: useEmulators ? 'stepquest-emulator' : null,
       options: useEmulators
           ? const FirebaseOptions(
               projectId: 'demo-stepquest',
@@ -40,17 +56,29 @@ class QuestRepository {
             )
           : stepQuestAndroidOptions,
     );
+    firebaseApp = app;
     final db = FirebaseFirestore.instanceFor(app: app);
     final auth = FirebaseAuth.instanceFor(app: app);
     if (useEmulators) {
       db.useFirestoreEmulator(host, 8080, automaticHostMapping: false);
       await auth.useAuthEmulator(host, 9099, automaticHostMapping: false);
     }
+  }
+
+  static Future<QuestRepository> _open() async {
+    await initialize();
     final player = auth.currentUser ?? (await auth.signInAnonymously()).user!;
+    unawaited(AppServices.start());
+    unawaited(PushMessages.start().catchError((Object _) {}));
     return QuestRepository(db.collection('users').doc(player.uid));
   }
 
   Future<Data> request(String collection, String prefix, Data input) async {
+    unawaited(
+      AppServices.event('quest_requested', {
+        'kind': input['kind'] as String? ?? 'unknown',
+      }),
+    );
     final ref = user.collection(collection).doc();
     await ref.set(input).timeout(const Duration(seconds: 30));
     final receipt = await user
@@ -59,7 +87,14 @@ class QuestRepository {
         .snapshots()
         .firstWhere((snapshot) => snapshot.exists)
         .timeout(const Duration(seconds: 30));
-    return receipt.data()!;
+    final result = receipt.data()!;
+    unawaited(
+      AppServices.event('quest_result', {
+        'kind': input['kind'] as String? ?? 'unknown',
+        'status': result['status'] as String? ?? 'unknown',
+      }),
+    );
+    return result;
   }
 
   Future<bool>? _activeSync;

@@ -1,0 +1,55 @@
+{
+  "project_info": {
+    "project_number": "975672942691",
+    "project_id": "stepquest-gsu-bc26",
+    "storage_bucket": "stepquest-gsu-bc26.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:975672942691:android:f0f66b3c0153ccbe99d856",
+        "android_client_info": {
+          "package_name": "com.example.stepquest"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "975672942691-3sht7e5r2jo1ur445b0evt18je5tl19i.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.stepquest",
+            "certificate_hash": "13e524c5bf205beccbc12196c47e216d2ad41de8"
+          }
+        },
+        {
+          "client_id": "975672942691-cs2s6trq86225acrq8jsujacbrb1da50.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.stepquest",
+            "certificate_hash": "657c705d489d1be58f453f74f4a3b5d9e7220308"
+          }
+        },
+        {
+          "client_id": "975672942691-vvdrsnkvjr28k5vr1u34f50e85dh0usi.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAxkiH5D49R_mF4TvomwC3FelkDydwdOW8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "975672942691-vvdrsnkvjr28k5vr1u34f50e85dh0usi.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

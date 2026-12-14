@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 import '../data/game_repository.dart';
+import '../services/app_services.dart';
+import '../services/push_messages.dart';
 
 const forest = Color(0xFF102B2A);
 const muted = Color(0xFF657875);
@@ -45,12 +47,24 @@ class _GameShellState extends State<GameShell> {
   void initState() {
     super.initState();
     repo.addListener(refresh);
+    if (!repo.isDemo) {
+      PushMessages.destination.addListener(openNotification);
+      openNotification();
+    }
     restorePending();
     name.text = game.hasCharacter ? game.name : '';
     avatar = game.avatar;
     dayTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() {});
     });
+  }
+
+  void openNotification() {
+    final target = PushMessages.destination.value;
+    if (target != null && mounted) {
+      setState(() => page = target);
+      PushMessages.destination.value = null;
+    }
   }
 
   Future<void> restorePending() async {
@@ -79,6 +93,7 @@ class _GameShellState extends State<GameShell> {
   void dispose() {
     dayTimer?.cancel();
     repo.removeListener(refresh);
+    PushMessages.destination.removeListener(openNotification);
     name.dispose();
     guildName.dispose();
     invite.dispose();
@@ -270,6 +285,32 @@ class _GameShellState extends State<GameShell> {
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
             ),
           ),
+          if (!repo.isDemo)
+            ValueListenableBuilder<String>(
+              valueListenable: AppServices.banner,
+              builder: (_, text, _) => text.isEmpty
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Text(text),
+                    ),
+            ),
+          if (!repo.isDemo)
+            ValueListenableBuilder<QuestNotice?>(
+              valueListenable: PushMessages.notice,
+              builder: (_, notice, _) => notice == null
+                  ? const SizedBox.shrink()
+                  : ListTile(
+                      title: Text(notice.title, maxLines: 2),
+                      trailing: TextButton(
+                        onPressed: () {
+                          setState(() => page = notice.page);
+                          PushMessages.notice.value = null;
+                        },
+                        child: const Text('Open'),
+                      ),
+                    ),
+            ),
           if (game.connectionError != null)
             Padding(
               padding: const EdgeInsets.all(8),

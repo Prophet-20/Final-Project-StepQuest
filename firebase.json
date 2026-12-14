@@ -30,5 +30,8 @@
     "providers": {
       "anonymous": true
     }
+  },
+  "storage": {
+    "rules": "storage.rules"
   }
 }
