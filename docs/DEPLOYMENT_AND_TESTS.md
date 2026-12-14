@@ -17,9 +17,10 @@ successfully to `us-central1`. Trigger retries use transactionally recorded rece
 - Release ARM64 APK built (about 20 MB), installed and launched on Android emulator.
 
 The live smoke fixture uses synthetic input and is not evidence of physical walking.
-The native sensor replay expects 60 credited steps. Real physical walking remains
-a device check. An offline cold-start walkthrough of this final integrated build
-has not yet been rerun; the unit/backend recovery tests do not substitute for it.
+The native sensor replay returned 60 credited steps. Real physical walking remains
+a device check. The integrated Android offline cold-start check passed using local
+Auth/Firestore/Functions emulators: 109 XP, level 2, attack 2, one rune and the same
+receipt survived force-stop/relaunch without Firestore connectivity and reconnect.
 
 ## Repeat checks
 

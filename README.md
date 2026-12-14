@@ -65,3 +65,5 @@ Codex assisted with the initial rules, transactions and emulator fixtures.
 The combined app includes character setup, encounters, guild creation/joining/leaving, invitation rotation and daily cosmetic rewards. The live guild score is awarded by the daily quest transaction; practice mode uses separate simulated data.
 
 See [deployment and verification](docs/DEPLOYMENT_AND_TESTS.md) for current evidence and remaining submission gaps. Do not treat passing automated tests as evidence of a physical walking test or a complete set of course services.
+
+[Download the tested ARM64 APK](https://github.com/Prophet-20/Final-Project-StepQuest/releases/tag/integration-2026-12-13). This is an integrated preview, not a claim that all final-course requirements are complete.
