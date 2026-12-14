@@ -52,3 +52,7 @@ functions/node_modules/
 .firebase/
 *-debug.log
 firepit-log.txt
+
+android/.kotlin/
+artifacts/*.apk
+functions/node_modules

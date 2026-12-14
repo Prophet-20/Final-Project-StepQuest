@@ -1,0 +1,15 @@
+StepQuest — December 13, 2026
+
+Recovery completed in /Users/2fly/Developer/StepQuest-Submission.
+Original iCloud folder remains preserved. Use this Developer checkout for future work.
+
+Firebase deployment completed using mo.abdi.mo14@gmail.com to stepquest-gsu-bc26:
+- Firestore rules and indexes
+- processStepBatch
+- processRewardRequest
+- processGuildRequest
+
+All 14 Flutter tests and 16 backend tests passed. Static analysis passed.
+Live Firebase smoke checks passed and temporary test accounts/documents were removed.
+ARM64 release APK built and installed on the Android emulator.
+See docs/DEPLOYMENT_AND_TESTS.md for current detail and submission gaps.

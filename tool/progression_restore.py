@@ -46,7 +46,9 @@ def tap(label):
 
 def open_progression():
     adb('shell', 'am', 'start', '-n', PACKAGE + '/.MainActivity')
-    tap('Progression and daily quest')
+    tap('Continue adventure')
+    tap('Quest')
+    tap('Open daily quest')
 
 
 def api(url, fields=None):

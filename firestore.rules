@@ -18,7 +18,7 @@ service cloud.firestore {
         .hasOnly(['displayName','avatar']) && profile(request.resource.data);
 
       match /{group}/{doc} {
-        allow read: if owner(uid) && group in ['days','quests','inventory','receipts','stepBatches','rewardRequests'];
+        allow read: if owner(uid) && group in ['days','quests','inventory','receipts','stepBatches','rewardRequests','guildRequests'];
       }
       match /stepBatches/{batch} {
         allow create: if owner(uid) && id(batch)
@@ -28,6 +28,18 @@ service cloud.firestore {
           && request.resource.data.tracker is string && id(request.resource.data.tracker)
           && day(request.resource.data.day) && request.resource.data.steps is int
           && request.resource.data.steps >= 0 && request.resource.data.steps <= 100000;
+      }
+      match /guildRequests/{key} {
+        allow create: if owner(uid) && id(key) && (
+          (request.resource.data.keys().hasOnly(['action','name'])
+            && request.resource.data.action == 'createGuild'
+            && request.resource.data.name is string && request.resource.data.name.size() >= 2
+            && request.resource.data.name.size() <= 20) ||
+          (request.resource.data.keys().hasOnly(['action','code'])
+            && request.resource.data.action == 'joinGuild'
+            && request.resource.data.code is string && request.resource.data.code.matches('[A-F0-9]{12}')) ||
+          (request.resource.data.keys().hasOnly(['action'])
+            && request.resource.data.action in ['leaveGuild','rotateInvite']));
       }
       match /rewardRequests/{key} {
         allow create: if owner(uid) && id(key) && (
@@ -45,8 +57,14 @@ service cloud.firestore {
       function member() { return request.auth != null &&
         exists(/databases/$(database)/documents/guilds/$(guild)/members/$(request.auth.uid)); }
       allow read: if member();
+      match /members/{uid} {
+        allow update: if owner(uid) && member()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName'])
+          && request.resource.data.displayName == getAfter(/databases/$(database)/documents/users/$(uid)).data.displayName
+          && getAfter(/databases/$(database)/documents/users/$(uid)).data.guildId == guild;
+      }
       match /{group}/{doc} {
-        allow read: if member() && group in ['members','scores'];
+        allow read: if member() && group in ['members','scores','days'];
       }
     }
   }

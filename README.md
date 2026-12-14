@@ -2,7 +2,7 @@
 
 StepQuest turns everyday walking into progress in a fantasy RPG. A student can earn energy between classes, spend 500 energy at the gate and still count those steps toward a daily quest.
 
-This checkout covers Blake Cantave’s work on Android step tracking, Firestore rules and transactions, progression and daily challenges. The [project review](docs/coverage.md) shows how this work fits into the team’s proposal and which features still need a check in the combined app.
+This checkout combines Blake Cantave’s Android step tracking, Firestore transactions, progression and daily challenges with Mohamed Mohamed’s navigation, character, encounters and guilds. The [project review](docs/coverage.md) shows how this work fits into the team’s proposal and which features still need a check in the combined app.
 
 ## Try it on an Android emulator
 
@@ -22,8 +22,8 @@ flutter run --dart-define=STEPQUEST_EMULATORS=true
 
 The Android emulator reaches the computer at `10.0.2.2`. The app signs in anonymously. No shared login or private key is needed.
 
-1. Tap **Run replay**. Expect 60 steps. The replay stays in memory, so it cannot earn real rewards.
-2. Open **Progression and daily quest**. Wait for server confirmation and choose a daily quest. A new player gets rest because the app needs three complete days before suggesting a walk.
+1. Choose **Continue adventure** → **Activity tracking and permission** → **Run replay**. Expect 60 steps. The replay stays in memory, so it cannot earn real rewards.
+2. Return to the map, then open **Quest** → **Open daily quest**. Wait for server confirmation and choose a daily quest. A new player gets rest because the app needs three complete days before suggesting a walk.
 3. Complete the rest quest. The story advances once. XP and guild points stay the same.
 
 On a phone with a step counter, tap **Enable tracking** and grant activity access. The first reading sets a baseline. Walk with the app open to see the count rise. If you decline, replay remains available.
@@ -59,3 +59,9 @@ For future backend updates, run `firebase deploy --only functions:processStepBat
 The implementation follows the [GSU Project 2 StepQuest requirements](https://codd.cs.gsu.edu/~lhenry23/mad/Projects/Project2/fa/v2/index.html) and acceptance test 02 in the team's StepQuest Project Proposal. Codex generated the initial local implementation and verification fixtures. The replay uses synthetic data.
 
 Codex assisted with the initial rules, transactions and emulator fixtures.
+
+## Integrated build and submission status
+
+The combined app includes character setup, encounters, guild creation/joining/leaving, invitation rotation and daily cosmetic rewards. The live guild score is awarded by the daily quest transaction; practice mode uses separate simulated data.
+
+See [deployment and verification](docs/DEPLOYMENT_AND_TESTS.md) for current evidence and remaining submission gaps. Do not treat passing automated tests as evidence of a physical walking test or a complete set of course services.

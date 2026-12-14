@@ -1,7 +1,7 @@
 const {test, before, after} = require('node:test');
 const assert = require('node:assert/strict');
 const {initializeTestEnvironment, assertFails} = require('@firebase/rules-unit-testing');
-const {doc, getDoc, setDoc, updateDoc} = require('firebase/firestore');
+const {doc, getDoc, setDoc, updateDoc, writeBatch} = require('firebase/firestore');
 const {initializeApp, deleteApp} = require('firebase-admin/app');
 const {getFirestore} = require('firebase-admin/firestore');
 const {applySteps, applyReward} = require('../transactions');
@@ -231,4 +231,66 @@ test('a first reading cannot exceed the time available since UTC midnight', asyn
     createTime:require('firebase-admin/firestore').Timestamp.fromDate(new Date('2026-12-11T00:00:05Z'))};
   assert.equal((await applySteps(db,first)).credited,0);
   assert.equal((await user.get()).exists,false);
+});
+
+const {applyGuild}=require('../guilds');
+test('GuildRace: invitations, membership, simultaneous five-point unlock, rotation and leaving',async()=>{
+  const day=new Date().toISOString().slice(0,10);
+  const users=Array.from({length:6},(_,i)=>db.doc('users/guild-player-'+i));
+  for(const [i,user] of users.entries())await user.set({displayName:'Player '+i,avatar:'scout'});
+  const create=await request(users[0],'guildRequests','create',{action:'createGuild',name:'Dawnward'});
+  const created=await applyGuild(db,create);assert.equal(created.status,'created');assert.deepEqual(await applyGuild(db,create),created);
+  const guild=db.doc('guilds/'+created.guildId);const code=(await guild.get()).get('inviteCode');
+  for(const user of users.slice(1))assert.equal((await applyGuild(db,await request(user,'guildRequests','join',{action:'joinGuild',code}))).status,'joined');
+  assert.equal((await guild.get()).get('memberCount'),6);
+  for(const user of users){
+    assert.equal((await user.get()).get('guildId'),guild.id);
+    assert.equal((await guild.collection('members').doc(user.id).get()).exists,true);
+    await user.collection('quests').doc(day).set({day,kind:'walk',target:500,claimed:false});
+    await user.collection('days').doc(day).set({steps:user.id.endsWith('0')?50000:500});
+  }
+  const claims=await Promise.all(users.slice(0,5).map(u=>request(u,'rewardRequests','claim',{kind:'daily',day})));
+  const outcomes=await Promise.all(claims.map(s=>applyReward(db,s)));
+  assert.ok(outcomes.every(o=>o.status==='awarded'));
+  await Promise.all(claims.map(s=>applyReward(db,s)));
+  const scores=await guild.collection('scores').where('day','==',day).get();
+  assert.equal(scores.size,5);assert.ok(scores.docs.every(s=>s.get('points')===1));
+  for(const u of users.slice(0,5))assert.equal((await u.collection('inventory').doc('guild-'+day).get()).get('name'),'Dawnkeeper cloak');
+  assert.equal((await users[5].collection('inventory').doc('guild-'+day).get()).exists,false);
+  await applyReward(db,await request(users[5],'rewardRequests','claim',{kind:'daily',day}));
+  assert.equal((await users[5].collection('inventory').doc('guild-'+day).get()).exists,true);
+  assert.equal((await guild.collection('days').doc(day).get()).get('points'),6);
+  assert.equal((await applyGuild(db,await request(users[1],'guildRequests','forged-rotate',{action:'rotateInvite'}))).status,'rejected');
+  assert.equal((await applyGuild(db,await request(users[0],'guildRequests','rotate',{action:'rotateInvite'}))).status,'rotated');
+  assert.equal((await db.doc('guildInvites/'+code).get()).exists,false);
+  assert.equal((await applyGuild(db,await request(users[0],'guildRequests','leave',{action:'leaveGuild'}))).status,'left');
+  assert.equal((await guild.collection('members').doc(users[0].id).get()).exists,false);
+  assert.equal((await users[0].get()).get('guildId'),null);
+  assert.equal((await guild.get()).get('ownerId'),users[1].id);
+  await applyGuild(db,await request(users[0],'guildRequests','new-guild',{action:'createGuild',name:'New guild'}));
+  assert.equal((await applyReward(db,await request(users[0],'rewardRequests','another-claim',{kind:'daily',day}))).status,'already-claimed');
+});
+
+test('guild request rules forbid foreign requests, direct membership and score tampering',async()=>{
+ const client=env.authenticatedContext('guild-owner').firestore();
+ const ref=doc(client,'users/guild-owner/guildRequests/create');
+ await setDoc(ref,{action:'createGuild',name:'Dawnward'});
+ await assertFails(updateDoc(ref,{name:'Other'}));
+ await assertFails(setDoc(doc(client,'users/other/guildRequests/create'),{action:'createGuild',name:'Other'}));
+ await assertFails(setDoc(doc(client,'guilds/private/members/guild-owner'),{displayName:'Fake'}));
+ await assertFails(setDoc(doc(client,'guilds/private/scores/forged'),{day:'2026-12-12',uid:'guild-owner',points:999}));
+ await assertFails(getDoc(doc(client,'guildInvites/000000000000')));
+});
+
+
+test('CharacterOwnership: profile rename updates the member label atomically without granting membership',async()=>{
+ const uid='rename-member';const user=db.doc('users/'+uid);
+ await user.set({displayName:'Before',avatar:'scout',guildId:'rename-guild',energy:500});
+ await db.doc('guilds/rename-guild/members/'+uid).set({displayName:'Before'});
+ const client=env.authenticatedContext(uid).firestore();
+ const profile=doc(client,user.path);const member=doc(client,'guilds/rename-guild/members/'+uid);
+ const batch=writeBatch(client);batch.update(profile,{displayName:'After',avatar:'knight'});batch.update(member,{displayName:'After'});await batch.commit();
+ assert.equal((await getDoc(member)).get('displayName'),'After');assert.equal((await user.get()).get('energy'),500);
+ await assertFails(updateDoc(member,{displayName:'Impersonated'}));
+ await assertFails(updateDoc(member,{role:'owner'}));
 });

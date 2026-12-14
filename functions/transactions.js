@@ -144,7 +144,21 @@ function applyReward(db, request) {
         const guild = db.collection('guilds').doc(guildId);
         const membership = await tx.get(guild.collection('members').doc(user.id));
         if (membership.exists) {
+          // Read today's shared aggregate before writing so simultaneous claims
+          // serialize at the threshold. Existing score documents support migration.
+          const aggregate = guild.collection('days').doc(day);
+          await tx.get(aggregate);
+          const existingScores = await tx.get(guild.collection('scores').where('day', '==', day));
+          const contributors = new Set(existingScores.docs.filter(d => d.get('points') === 1).map(d => d.get('uid')));
+          contributors.add(user.id);
           tx.set(guild.collection('scores').doc(day + '_' + user.id), {day, uid: user.id, points: 1});
+          tx.set(aggregate, {day, points: contributors.size});
+          if (contributors.size >= 5) {
+            for (const uid of contributors) {
+              tx.set(db.collection('users').doc(uid).collection('inventory').doc('guild-' + day),
+                {name: 'Dawnkeeper cloak', kind: 'cosmetic', day, guildId});
+            }
+          }
         }
       }
       tx.update(quest, {claimed: true});
@@ -161,4 +175,4 @@ function applyReward(db, request) {
   });
 }
 
-module.exports = {applySteps, applyReward};
+module.exports = {applySteps, applyReward, once};

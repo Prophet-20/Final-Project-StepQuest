@@ -13,3 +13,6 @@ function onRequest(collection, handler) {
 
 exports.processStepBatch = onRequest('stepBatches', applySteps);
 exports.processRewardRequest = onRequest('rewardRequests', applyReward);
+
+const { applyGuild } = require('./guilds');
+exports.processGuildRequest = onRequest('guildRequests', applyGuild);

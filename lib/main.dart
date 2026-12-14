@@ -1,161 +1,151 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'data/game_repository.dart';
+import 'data/firebase_repository.dart';
+import 'ui/game_shell.dart';
 import 'quests.dart';
+import 'steps.dart';
+export 'steps.dart' show StepIngestion;
 
-void main() => runApp(const MaterialApp(home: StepIngestion()));
-
-class StepIngestion extends StatefulWidget {
-  const StepIngestion({super.key, this.sync});
-  final Future<void> Function()? sync;
-
-  @override
-  State<StepIngestion> createState() => _StepIngestionState();
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const StepQuestApp());
 }
 
-class _StepIngestionState extends State<StepIngestion> {
-  static const channel = MethodChannel('stepquest/steps');
-  int? steps;
-  Timer? syncTimer;
-  late final AppLifecycleListener lifecycle;
-  bool foreground = true;
-  bool syncing = false;
-  String? syncNotice;
-  String status = 'Ready';
-  bool tracking = false;
-  int? fixtureSteps;
-
+class StepQuestApp extends StatelessWidget {
+  const StepQuestApp({super.key});
   @override
-  void initState() {
-    super.initState();
-    channel.setMethodCallHandler((call) async {
-      if (call.method == 'updated') update(call.arguments as Map);
-    });
-    lifecycle = AppLifecycleListener(
-      onPause: () {
-        foreground = false;
-        syncTimer?.cancel();
-      },
-      onResume: () {
-        foreground = true;
-        refresh('snapshot', sync: true);
-      },
-    );
-    refresh('snapshot', sync: true);
-  }
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'StepQuest',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+      useMaterial3: true,
+      scaffoldBackgroundColor: const Color(0xFFF4F2E9),
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: const Color(0xFF102B2A),
+        surface: const Color(0xFFF4F2E9),
+      ),
+      cardTheme: CardThemeData(
+        color: Colors.white,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      ),
+      inputDecorationTheme: const InputDecorationTheme(
+        border: OutlineInputBorder(),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(minimumSize: const Size(48, 50)),
+      ),
+    ),
+    home: const Welcome(),
+  );
+}
 
-  void update(Map data, {bool sync = false}) {
-    if (!mounted) return;
-    final wasTracking = tracking;
-    final hadReading = steps != null;
+class Welcome extends StatefulWidget {
+  const Welcome({super.key});
+  @override
+  State<Welcome> createState() => _WelcomeState();
+}
+
+class _WelcomeState extends State<Welcome> {
+  bool busy = false;
+  String? error;
+  Future<void> open(bool demo) async {
     setState(() {
-      steps = data['hasReading'] == false ? null : data['steps'] as int;
-      status = data['status'] as String;
-      tracking = data['tracking'] as bool;
-      if (!tracking) syncNotice = null;
+      busy = true;
+      error = null;
     });
-    if (!tracking || !foreground) {
-      syncTimer?.cancel();
-      return;
-    }
-    if (syncTimer?.isActive != true) {
-      syncTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-        refresh('snapshot', sync: true);
-      });
-    }
-    if (sync || !wasTracking || (!hadReading && steps != null)) {
-      syncActivity();
-    }
-  }
-
-  Future<void> syncActivity() async {
-    if (syncing || !foreground || !tracking) return;
-    syncing = true;
-    String? notice;
+    GameRepository? repo;
     try {
-      final sync = widget.sync;
-      if (sync != null) {
-        await sync();
+      if (demo) {
+        repo = DemoRepository(await SharedPreferences.getInstance());
       } else {
-        final repo = await QuestRepository.connect();
-        if (mounted && foreground && tracking) await repo.syncSteps();
+        repo = FirebaseGameRepository((await QuestRepository.connect()).user);
       }
-    } catch (_) {
-      notice = 'Steps saved on this device. Sync will retry automatically.';
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => GameShell(
+            repository: repo!,
+            questBuilder: demo ? null : (_) => const QuestScreen(),
+            trackingBuilder: demo ? null : (_) => const StepIngestion(),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(
+          () => error =
+              'Could not open the adventure. Check your connection and retry. $e',
+        );
+      }
     } finally {
-      syncing = false;
-      if (mounted && tracking && notice != syncNotice) {
-        setState(() => syncNotice = notice);
-      }
+      repo?.dispose();
+      if (mounted) setState(() => busy = false);
     }
-  }
-
-  Future<void> refresh(String method, {bool sync = false}) async {
-    try {
-      final data = await channel.invokeMapMethod<String, dynamic>(method);
-      if (data != null) update(data, sync: sync);
-    } on PlatformException {
-      if (mounted) setState(() => status = 'Could not read the step counter.');
-    }
-  }
-
-  Future<void> replay() async {
-    final total = await channel.invokeMethod<int>('replay');
-    if (mounted) setState(() => fixtureSteps = total);
-  }
-
-  @override
-  void dispose() {
-    lifecycle.dispose();
-    syncTimer?.cancel();
-    channel.setMethodCallHandler(null);
-    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('StepQuest')),
-    body: ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
-        Text(
-          'Steps today (UTC)',
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        if (steps != null)
-          Text('$steps', style: Theme.of(context).textTheme.displayMedium)
-        else if (tracking)
-          const Text('Waiting for the first activity reading')
-        else
-          const Text('No activity data today'),
-        if (syncNotice != null) Text(syncNotice!),
-        Text(status),
-        if (!tracking)
-          const Text(
-            'Enabling tracking syncs daily step totals to your player account.',
-          ),
-        if (!tracking)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FilledButton(
-              onPressed: () => refresh('enable'),
-              child: const Text('Enable tracking'),
+    body: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(28),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.explore_outlined,
+                  size: 72,
+                  color: Color(0xFF102B2A),
+                ),
+                const SizedBox(height: 28),
+                const Text(
+                  'STEPQUEST',
+                  style: TextStyle(
+                    letterSpacing: 5,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'Every step.\nA new chapter.',
+                  style: TextStyle(
+                    fontSize: 44,
+                    fontWeight: FontWeight.w800,
+                    height: 1.1,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Build your character. Defend the north gate. Restore an outpost with your guild.',
+                  style: TextStyle(fontSize: 18, height: 1.5),
+                ),
+                const SizedBox(height: 30),
+                FilledButton.icon(
+                  onPressed: busy ? null : () => open(false),
+                  icon: const Icon(Icons.cloud_outlined),
+                  label: const Text('Continue adventure'),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: busy ? null : () => open(true),
+                  child: const Text('Practice demo'),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Adventure uses this installation’s Firebase player. Practice saves separately on this device and uses simulated activity.',
+                ),
+                if (busy) const LinearProgressIndicator(),
+                if (error != null) Text(error!),
+              ],
             ),
           ),
-        OutlinedButton(
-          onPressed: () => Navigator.of(
-            context,
-          ).push(MaterialPageRoute<void>(builder: (_) => const QuestScreen())),
-          child: const Text('Progression and daily quest'),
         ),
-        const Divider(height: 48),
-        const Text('Sensor replay · simulated data'),
-        OutlinedButton(onPressed: replay, child: const Text('Run replay')),
-        if (fixtureSteps != null)
-          Text('Replay credited $fixtureSteps steps. Expected 60.'),
-      ],
+      ),
     ),
   );
 }
